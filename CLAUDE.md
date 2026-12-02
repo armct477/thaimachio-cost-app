@@ -60,6 +60,12 @@ pairs into `Settings\english.json`). A scan whose PD already exists is held in `
   tools `query_data` (read-only SQL on history.db), `make_chart`, `recommend_price`, `save_csv` (→ `Output\Analysis\`).
   API key: `ANTHROPIC_API_KEY` or the key the user saves in the Ask tab (stored in `%LOCALAPPDATA%\ThaimachioCostApp\`,
   outside OneDrive). Never enter a key for the user. Each answer shows its approximate cost.
+- **AI connection (Ask → AI settings):** "My Claude subscription" runs the user's own Claude Code headless (`claude_code.py`:
+  `claude -p --tools "" --allowedTools mcp__tm__* --permission-mode dontAsk --strict-mcp-config`, API key removed from
+  the child env) with the app's tools served by `mcp_tools.py` (same `reader.ReadSession` / `chat.run_tool` as the API
+  route). Choice saved in `%LOCALAPPDATA%\ThaimachioCostApp\ai_backend.txt`; default = API key if one exists, else the
+  subscription. Terms: subscription login is for the subscriber's own use of Claude Code; anything offered to others must
+  use API keys. If Claude Code's sign-in expires, the user runs `claude auth login` once.
 
 ## Shared team repo (anonymised)
 `Tools\publish_repo.ps1` rebuilds `..\thaimachio-cost-app` (private GitHub repo for the user's teammates): `make_public_repo.py`

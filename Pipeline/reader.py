@@ -355,23 +355,109 @@ def _examples():
     return blocks
 
 
-def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
-    """Run the agent on one scan. Returns {"ok", "path", "pd", "cost_usd", "turns", "warnings"}."""
-    import pymupdf
-    out_dir = out_dir or config.NEW_TRANSCRIPTS
-    stem = os.path.splitext(os.path.basename(pdf_path))[0]
-    doc = pymupdf.open(pdf_path)
+class ReadSession:
+    """Tool execution for reading one scan — shared by the API loop (read_scan) and the Claude Code route (mcp_tools.py)."""
+
+    def __init__(self, pdf_path, out_dir=None, emit=print, model_note=MODEL):
+        import pymupdf
+        self.pdf_path, self.out_dir, self.emit, self.model_note = pdf_path, out_dir or config.NEW_TRANSCRIPTS, emit, model_note
+        self.stem = os.path.splitext(os.path.basename(pdf_path))[0]
+        self.doc = pymupdf.open(pdf_path)
+        self.have = existing_pds()
+        self.saved, self.submits, self.warnings = None, 0, []
+
+    def call(self, name, inp):
+        """Run one tool. Returns (content blocks in Messages-API format, is_error)."""
+        emit = self.emit
+        try:
+            if not isinstance(inp, dict):
+                raise ValueError("tool input was not valid JSON — send it again")
+            if name == "view_region":
+                img, w, h = crop(self.doc, int(inp["page"]), float(inp["x0"]), float(inp["y0"]), float(inp["x1"]), float(inp["y1"]))
+                emit(f"  zoom p.{inp['page']} {inp.get('purpose') or ''}".rstrip())
+                return [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img}},
+                        {"type": "text", "text": f"page {inp['page']} region x {inp['x0']:.2f}–{inp['x1']:.2f}, "
+                                                 f"y {inp['y0']:.2f}–{inp['y1']:.2f} ({w}×{h}px)"}], False
+            if name == "view_page":
+                p = int(inp["page"])
+                if not 1 <= p <= self.doc.page_count:
+                    raise ValueError(f"page must be 1–{self.doc.page_count}")
+                emit(f"  page {p} overview")
+                return [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": page_overview(self.doc, p - 1)}},
+                        {"type": "text", "text": f"Page {p} of {self.doc.page_count} (overview)"}], False
+            if name == "handwriting_examples":
+                ex = _examples()
+                return (ex or [{"type": "text", "text": "No corrected examples yet."}]), False
+            if name == "check_sheet":
+                r = check_sheet(inp.get("stacks"), inp["nt"], inp.get("leftover", 0), inp.get("extra"), inp.get("pcs"),
+                                inp.get("mark"), inp.get("plies"))
+                emit(f"  check: stacks − leftover − NT = {r['difference']:+.2f}" + (" ✓" if r["reconciles"] else ""))
+                return [{"type": "text", "text": json.dumps(r)}], False
+            if name == "lookup_code":
+                r = lookup_code(inp["code"])
+                emit(f"  code {r['code']}: " + ("known" if r["in_inventory_map"] or r["in_po_xlsx"] else "not found"))
+                return [{"type": "text", "text": json.dumps(r, ensure_ascii=False, default=str)}], False
+            if name == "lookup_po":
+                r = lookup_po(inp["po"])
+                emit(f"  PO {r['po']}: {'found' if r['found'] else 'not found'}")
+                return [{"type": "text", "text": json.dumps(r, ensure_ascii=False, default=str)}], False
+            if name == "submit_transcription":
+                return self._submit(inp)
+            raise ValueError(f"unknown tool {name}")
+        except Exception as e:
+            return [{"type": "text", "text": f"Error: {e}"}], True
+
+    def _submit(self, inp):
+        self.submits += 1
+        pd = normalise(dict(inp["transcription"]))
+        pd["source_pdf"] = os.path.basename(self.pdf_path)
+        errs, warns = validate(pd, self.have)
+        if config.DEMO:
+            pd = apply_placeholders(pd)
+            errs += privacy_problems(pd)
+        dup = any("already has a transcription" in e for e in errs)
+        errs = [e for e in errs if "already has a transcription" not in e]
+        if errs and self.submits < 4:
+            self.emit(f"  submit #{self.submits}: {len(errs)} problem(s) sent back")
+            return [{"type": "text", "text": "Not saved. Fix and resubmit:\n- " + "\n- ".join(errs)}], True
+        target_dir = self.out_dir
+        if (dup or errs) and self.out_dir == config.NEW_TRANSCRIPTS:      # never let a doubtful file into the pipeline
+            target_dir = os.path.join(config.REVIEW, "held")
+            os.makedirs(target_dir, exist_ok=True)
+            warns.insert(0, (f"{pd['pd']} already exists" if dup else "the transcription still has problems")
+                         + " — held in Review\\held\\ for you to decide.")
+        path = os.path.join(target_dir, f"pd_{self.stem}.py")
+        write_py(pd, path, f"{self.model_note}, {datetime.date.today().isoformat()}")
+        n_en = merge_english(inp.get("english") or {}) if target_dir == config.NEW_TRANSCRIPTS and not config.DEMO else 0
+        self.saved, self.warnings = path, warns + errs
+        self.emit(f"  saved {os.path.relpath(path, config.ROOT)} ({len(pd['pages'])} cutting orders"
+                  + (f", {n_en} new English translations" if n_en else "") + ")")
+        return [{"type": "text", "text": "Saved." + (" Notes: " + " | ".join(warns[:8]) if warns else "")
+                 + f" You are done; reply with a one-line summary. SAVED_PATH={path}"}], False
+
+
+def system_prompt():
     conv = io.open(os.path.join(config.TRANSCRIPTS, "CONVENTIONS.md"), encoding="utf-8").read()
     conv = conv.split("## Learn from earlier corrections")[0]
     names = config.load_settings("names")
     name_txt = json.dumps({k: v for k, v in names.items() if not k.startswith("_")}, ensure_ascii=False)[:3000]
-    system = SYSTEM_TMPL.format(conventions=conv, names=name_txt) + (DEMO_RULES if config.DEMO else "")
+    return SYSTEM_TMPL.format(conventions=conv, names=name_txt) + (DEMO_RULES if config.DEMO else "")
+
+
+def confusion_guide():
     try:
         import labels
         conf = labels.confusions()
-        guide = "Digit mix-ups the reviewer corrected before (read → true): " + (", ".join(f"{c} ×{n}" for c, n in conf[:20]) or "none yet")
+        return "Digit mix-ups the reviewer corrected before (read → true): " + (", ".join(f"{c} ×{n}" for c, n in conf[:20]) or "none yet")
     except Exception:
-        guide = ""
+        return ""
+
+
+def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
+    """Run the agent on one scan with the Claude API. Returns {"ok", "path", "cost_usd", "turns", "warnings", "usage"}."""
+    sess = ReadSession(pdf_path, out_dir, emit)
+    doc = sess.doc
+    system = system_prompt()
     content = [{"type": "text", "text": f"Scan: {os.path.basename(pdf_path)} — {doc.page_count} pages. Page overviews follow."}]
     for i in range(doc.page_count):
         content.append({"type": "text", "text": f"Page {i + 1}:"})
@@ -380,13 +466,13 @@ def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
     if ex:
         content.append({"type": "text", "text": "Examples of this factory's handwriting, with the values the reviewer confirmed:"})
         content += ex
-    content.append({"type": "text", "text": guide + f"\nWrite source_pdf as \"{os.path.basename(pdf_path)}\". Transcribe the whole package, then submit."})
+    content.append({"type": "text", "text": confusion_guide() + f"\nWrite source_pdf as \"{os.path.basename(pdf_path)}\". "
+                    "Transcribe the whole package, then submit."})
     messages = [{"role": "user", "content": content}]
     client = _client()
     usage = {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0}
-    have = existing_pds()
-    saved, submits, warnings = None, 0, []
-    emit(f"Reading {os.path.basename(pdf_path)} ({doc.page_count} pages) with {MODEL}…")
+    emit(f"Reading {os.path.basename(pdf_path)} ({doc.page_count} pages) with {MODEL} (API key)…")
+    turn = 0
     for turn in range(1, max_turns + 1):
         with client.beta.messages.stream(
                 model=MODEL, max_tokens=64000, system=system, tools=TOOLS, messages=messages,
@@ -412,75 +498,75 @@ def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
             continue
         calls = [b for b in live if b.type == "tool_use"]
         if not calls:
-            if saved:
+            if sess.saved:
                 break
             messages.append({"role": "user", "content": "Please finish by calling submit_transcription with the full PD dict."})
             continue
         results = []
         for b in calls:
-            inp = b.input if isinstance(b.input, dict) else {}
-            try:
-                if not isinstance(b.input, dict):
-                    raise ValueError("tool input was not valid JSON — send it again")
-                if b.name == "view_region":
-                    img, w, h = crop(doc, int(inp["page"]), float(inp["x0"]), float(inp["y0"]), float(inp["x1"]), float(inp["y1"]))
-                    emit(f"  zoom p.{inp['page']} {inp.get('purpose') or ''}".rstrip())
-                    results.append({"type": "tool_result", "tool_use_id": b.id, "content": [
-                        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img}},
-                        {"type": "text", "text": f"page {inp['page']} region x {inp['x0']:.2f}–{inp['x1']:.2f}, y {inp['y0']:.2f}–{inp['y1']:.2f} ({w}×{h}px)"}]})
-                elif b.name == "check_sheet":
-                    r = check_sheet(inp.get("stacks"), inp["nt"], inp.get("leftover", 0), inp.get("extra"), inp.get("pcs"),
-                                    inp.get("mark"), inp.get("plies"))
-                    emit(f"  check: stacks − leftover − NT = {r['difference']:+.2f}" + (" ✓" if r["reconciles"] else ""))
-                    results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(r)})
-                elif b.name == "lookup_code":
-                    r = lookup_code(inp["code"])
-                    emit(f"  code {r['code']}: " + ("known" if r["in_inventory_map"] or r["in_po_xlsx"] else "not found"))
-                    results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(r, ensure_ascii=False, default=str)})
-                elif b.name == "lookup_po":
-                    r = lookup_po(inp["po"])
-                    emit(f"  PO {r['po']}: {'found' if r['found'] else 'not found'}")
-                    results.append({"type": "tool_result", "tool_use_id": b.id, "content": json.dumps(r, ensure_ascii=False, default=str)})
-                elif b.name == "submit_transcription":
-                    submits += 1
-                    pd = normalise(dict(inp["transcription"]))
-                    pd["source_pdf"] = os.path.basename(pdf_path)
-                    errs, warns = validate(pd, have)
-                    if config.DEMO:
-                        pd = apply_placeholders(pd)
-                        errs += privacy_problems(pd)
-                    dup = any("already has a transcription" in e for e in errs)
-                    errs = [e for e in errs if "already has a transcription" not in e]
-                    if errs and submits < 4:
-                        emit(f"  submit #{submits}: {len(errs)} problem(s) sent back")
-                        results.append({"type": "tool_result", "tool_use_id": b.id, "is_error": True,
-                                        "content": "Not saved. Fix and resubmit:\n- " + "\n- ".join(errs)})
-                        continue
-                    target_dir = out_dir
-                    if (dup or errs) and out_dir == config.NEW_TRANSCRIPTS:      # never let a doubtful file into the pipeline
-                        target_dir = os.path.join(config.REVIEW, "held")
-                        os.makedirs(target_dir, exist_ok=True)
-                        warns.insert(0, (f"{pd['pd']} already exists" if dup else "the transcription still has problems")
-                                     + " — held in Review\\held\\ for you to decide.")
-                    path = os.path.join(target_dir, f"pd_{stem}.py")
-                    write_py(pd, path, f"{MODEL}, {datetime.date.today().isoformat()}")
-                    n_en = merge_english(inp.get("english") or {}) if target_dir == config.NEW_TRANSCRIPTS and not config.DEMO else 0
-                    saved, warnings = path, warns + errs
-                    emit(f"  saved {os.path.relpath(path, config.ROOT)} ({len(pd['pages'])} cutting orders"
-                         + (f", {n_en} new English translations" if n_en else "") + ")")
-                    results.append({"type": "tool_result", "tool_use_id": b.id, "content":
-                                    "Saved." + (" Notes: " + " | ".join(warns[:8]) if warns else "") + " You are done; reply with a one-line summary."})
-                else:
-                    raise ValueError(f"unknown tool {b.name}")
-            except Exception as e:
-                results.append({"type": "tool_result", "tool_use_id": b.id, "is_error": True, "content": f"Error: {e}"})
+            blocks_out, err = sess.call(b.name, b.input if isinstance(b.input, dict) else None)
+            r = {"type": "tool_result", "tool_use_id": b.id, "content": blocks_out}
+            if err:
+                r["is_error"] = True
+            results.append(r)
         messages.append({"role": "user", "content": results})
-        if saved and all(b.name == "submit_transcription" for b in calls):
-            pass                                             # let Claude send its summary on the next turn
     cost = (usage["in"] * PRICE["in"] + usage["out"] * PRICE["out"] + usage["cache_read"] * PRICE["cache_read"]
             + usage["cache_write"] * PRICE["cache_write"]) / 1e6
-    emit(f"  done in {turn} turns · ≈ ${cost:.2f}" + ("" if saved else " · NOT saved"))
-    return {"ok": bool(saved), "path": saved, "cost_usd": round(cost, 3), "turns": turn, "warnings": warnings, "usage": usage}
+    emit(f"  done in {turn} turns · ≈ ${cost:.2f}" + ("" if sess.saved else " · NOT saved"))
+    return {"ok": bool(sess.saved), "path": sess.saved, "cost_usd": round(cost, 3), "turns": turn, "warnings": sess.warnings,
+            "usage": usage}
+
+
+def read_scan_cc(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
+    """Same agent, run through the user's Claude Code (subscription) with the app's tools served by mcp_tools.py."""
+    import pymupdf, claude_code as cc
+    n = pymupdf.open(pdf_path).page_count
+    out_dir = out_dir or config.NEW_TRANSCRIPTS
+    system = system_prompt() + ("\n\nYour tools are named mcp__tm__<tool>. Begin with handwriting_examples, then view_page "
+                                "for every page, then zoom with view_region; finish with submit_transcription.")
+    prompt = (f"Scan: {os.path.basename(pdf_path)} — {n} pages. {confusion_guide()}\nWrite source_pdf as "
+              f"\"{os.path.basename(pdf_path)}\". Look at the handwriting examples, view pages 1–{n}, transcribe the whole "
+              "package, check every sheet, then submit.")
+    state = {"saved": None}
+
+    def on_event(ev):
+        for b in cc.blocks(ev, "tool_use"):
+            name, inp = b["name"].replace("mcp__tm__", ""), b.get("input") or {}
+            if name == "view_region":
+                emit(f"  zoom p.{inp.get('page')} {inp.get('purpose') or ''}".rstrip())
+            elif name == "view_page":
+                emit(f"  page {inp.get('page')} overview")
+            elif name == "check_sheet":
+                emit("  check sheet")
+            elif name in ("lookup_code", "lookup_po"):
+                emit(f"  {name.replace('lookup_', '')} {inp.get('code') or inp.get('po')}")
+            elif name == "submit_transcription":
+                emit("  submitting…")
+        for b in cc.blocks(ev, "tool_result"):
+            t = cc.result_text(b)
+            if "SAVED_PATH=" in t:
+                state["saved"] = t.split("SAVED_PATH=")[1].strip()
+                emit(f"  saved {os.path.relpath(state['saved'], config.ROOT)}")
+            elif t.startswith("Not saved"):
+                emit(f"  submission sent back: {t[:160]}")
+
+    emit(f"Reading {os.path.basename(pdf_path)} ({n} pages) with Claude Code on your Claude subscription…")
+    r = cc.run(prompt, system, ["read", pdf_path, out_dir], on_event=on_event, max_turns=max_turns)
+    txt = str(r.get("result") or "")
+    if r.get("is_error") and not state["saved"]:
+        if "authenticate" in txt.lower() or "login" in txt.lower():
+            raise RuntimeError("Claude Code is not signed in — run `claude auth login` once, then try again. (" + txt[:160] + ")")
+        raise RuntimeError(txt[:300] or "Claude Code reported an error")
+    emit(f"  done in {r.get('num_turns')} turns · on your Claude plan (API-equivalent ≈ ${r.get('total_cost_usd') or 0:.2f})"
+         + ("" if state["saved"] else " · NOT saved"))
+    return {"ok": bool(state["saved"]), "path": state["saved"], "cost_usd": 0.0, "turns": r.get("num_turns"),
+            "warnings": [], "usage": {}}
+
+
+def read_any(pdf_path, out_dir=None, emit=print):
+    """Read with whichever backend is selected (subscription via Claude Code, or API key)."""
+    import claude_code
+    return (read_scan_cc if claude_code.get_backend() == "subscription" else read_scan)(pdf_path, out_dir, emit)
 
 
 def pending_scans():
@@ -501,7 +587,7 @@ def process_inbox(emit=print, lock=None):
     cost = 0.0
     for f in todo:
         try:
-            r = read_scan(f, emit=emit)
+            r = read_any(f, emit=emit)
             cost += r["cost_usd"]
             ok += r["ok"]
             failed += not r["ok"]
@@ -510,8 +596,8 @@ def process_inbox(emit=print, lock=None):
         except Exception as e:
             failed += 1
             emit(f"  ✗ {os.path.basename(f)}: {type(e).__name__}: {e}")
-            if "auth" in str(e).lower() or "api_key" in str(e).lower():
-                emit("Add your Claude API key in the Ask tab (button 'API key') and try again.")
+            if "auth" in str(e).lower() or "api_key" in str(e).lower() or "signed in" in str(e).lower():
+                emit("Check the AI connection (Ask tab → 'AI settings'): sign in to Claude Code, or add an API key.")
                 break
     import english
     left = english.pending()
@@ -533,7 +619,7 @@ if __name__ == "__main__":
     if out and out in args:
         args.remove(out)
     if args:
-        r = read_scan(args[0], out_dir=out)
+        r = read_any(args[0], out_dir=out)
         print(json.dumps({k: v for k, v in r.items() if k != "usage"}, ensure_ascii=False, indent=1))
     else:
         process_inbox()

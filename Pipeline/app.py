@@ -228,6 +228,11 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/chat/key":
             import chat
             return self._send(200, chat.save_key(body.get("key")))
+        if path == "/api/chat/backend":
+            import chat, claude_code
+            claude_code.set_backend(body.get("backend") or "auto")
+            claude_code.status(force=True)
+            return self._send(200, chat.key_status())
         if path == "/api/open":
             target = {"workbook": config.CURRENT_WORKBOOK, "output": config.OUTPUT, "inbox": config.INBOX,
                       "labels": config.LABELS, "analysis": os.path.join(config.OUTPUT, "Analysis")}.get(body.get("what"))

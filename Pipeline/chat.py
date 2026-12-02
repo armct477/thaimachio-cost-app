@@ -122,9 +122,16 @@ def _api_key():
 
 
 def key_status():
+    """API key + Claude Code status, and which one the app uses ('backend')."""
+    import claude_code
     k = _api_key()
-    return {"configured": bool(k), "source": "environment" if os.environ.get("ANTHROPIC_API_KEY") else ("saved key" if k else None),
-            "hint": (k[:7] + "…" + k[-4:]) if k and len(k) > 12 else None}
+    cc = claude_code.status()
+    backend = claude_code.get_backend()
+    ready = bool(k) if backend == "api" else bool(cc.get("logged_in"))
+    return {"configured": ready, "backend": backend, "has_key": bool(k),
+            "source": "environment" if os.environ.get("ANTHROPIC_API_KEY") else ("saved key" if k else None),
+            "hint": (k[:7] + "…" + k[-4:]) if k and len(k) > 12 else None,
+            "claude_code": cc}
 
 
 def save_key(key):
@@ -238,6 +245,62 @@ def ask(sid, text):
 
 
 def _run(s, text):
+    import claude_code
+    try:
+        backend = claude_code.get_backend()
+    except Exception:
+        backend = "api"
+    return _run_cc(s, text) if backend == "subscription" else _run_api(s, text)
+
+
+def _run_cc(s, text):
+    """Ask via the user's Claude Code (subscription); the session is resumed for follow-up questions."""
+    import claude_code as cc
+    emit = s["events"].append
+    try:
+        if s["system"] is None:
+            s["system"] = _system()
+
+        def on_event(ev):
+            if ev.get("type") == "assistant":
+                for b in cc.blocks(ev, "text"):
+                    if b.get("text", "").strip():
+                        emit({"type": "text", "text": b["text"]})
+                for b in cc.blocks(ev, "tool_use"):
+                    name, inp = b["name"].replace("mcp__tm__", ""), b.get("input") or {}
+                    if name == "make_chart":
+                        emit({"type": "chart", "spec": inp})
+                    elif name == "query_data":
+                        emit({"type": "tool", "name": "query", "detail": inp.get("sql", "")})
+                    elif name == "recommend_price":
+                        emit({"type": "tool", "name": "recommend_price",
+                              "detail": f"{inp.get('garment')} · {inp.get('qty')} pcs · {inp.get('decoration')}"})
+            for b in cc.blocks(ev, "tool_result"):
+                t = cc.result_text(b)
+                if t.startswith('{"saved"'):
+                    try:
+                        d = json.loads(t)
+                        emit({"type": "file", "path": d["saved"], "rows": d.get("rows")})
+                    except (ValueError, KeyError):
+                        pass
+
+        r = cc.run(text, s["system"], ["chat"], on_event=on_event, max_turns=25, resume=s.get("cc_session"))
+        if r.get("is_error"):
+            msg = str(r.get("result") or "Claude Code reported an error.")
+            if "authenticate" in msg.lower() or "login" in msg.lower():
+                msg = "Claude Code is not signed in — run `claude auth login` once in a terminal, then ask again."
+            emit({"type": "error", "text": msg[:400]})
+        else:
+            s["cc_session"] = r.get("session_id") or s.get("cc_session")
+        emit({"type": "done", "cost_usd": 0.0, "session_cost_usd": 0.0, "plan": True,
+              "api_equiv_usd": round(r.get("total_cost_usd") or 0, 4)})
+    except Exception as e:
+        emit({"type": "error", "text": f"Error: {e}"})
+    finally:
+        s["busy"] = False
+
+
+def _run_api(s, text):
     import anthropic
     emit = s["events"].append
     start = len(s["messages"])                                # roll back to here if the question cannot be completed

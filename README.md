@@ -42,8 +42,12 @@ pip install -r requirements.txt          # Python 3.11+
 python Pipeline/app.py                   # → http://127.0.0.1:8765   (Windows: double-click "Start Review.bat")
 git config core.hooksPath .githooks      # privacy guard (see "Demo with a real scan")
 ```
-- **Claude API key** (needed for *Read new scans* and *Ask*): set `ANTHROPIC_API_KEY`, or paste it in Ask → *API key*
-  (saved in your user app-data folder, never in the repo). Cost is shown per answer / per scan.
+- **AI connection** (needed for *Read new scans* and *Ask*; Ask → *AI settings*), either:
+  - **your own Claude subscription** through your own Claude Code install (`claude auth login` once) — no API bill, uses
+    your plan's limits; Anthropic's terms allow subscription sign-in only for your own use, so each person uses their own
+    login, never a shared one; or
+  - **an API key** (`ANTHROPIC_API_KEY` or paste it in AI settings; saved in your user app-data folder, never in the repo),
+    billed per use — required for anything offered to other people. Cost is shown per answer / per scan.
 - **Finalize** (workbook + PDFs) uses Excel through COM → Windows with Microsoft Excel. Pricing, Ask, Review and the
   reading agent work on any OS.
 

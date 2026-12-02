@@ -149,7 +149,7 @@
   <div class="chat">
     <div class="askbar"><b>Ask about your data</b><span class="muted" style="font-size:12.5px">Claude queries the history database (Cost69F jobs, PO.xlsx, the scanned cutting orders), charts it and explains.</span>
       <span class="sp"></span><span class="muted" id="a-cost" style="font-size:12px"></span>
-      <button onclick="openIt('analysis')">CSV exports</button><button onclick="keyDlg()">API key</button><button onclick="newChat()">New chat</button></div>
+      <button onclick="openIt('analysis')">CSV exports</button><button onclick="keyDlg()">AI settings</button><button onclick="newChat()">New chat</button></div>
     <div class="msgs" id="msgs"></div>
     <div class="chips2" id="a-sugg"></div>
     <div class="composer"><textarea id="a-in" placeholder="e.g. Show monthly revenue and margin % for 2026 as a chart" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
@@ -157,11 +157,14 @@
   </div>
 </div>
 <div class="modal" id="m-key"><div class="in" style="width:min(520px,92vw);padding:20px">
-  <b>Claude API key</b>
-  <p class="muted" style="font-size:13px">The Ask tab calls the Claude API (billed per use to your Anthropic account). Create a key at console.anthropic.com → API keys and paste it here. It is saved only on this computer (in your local app-data folder, not in OneDrive).</p>
-  <div id="k-status" class="muted" style="font-size:13px;margin-bottom:8px"></div>
+  <b>AI connection</b> <span class="muted" style="font-size:12.5px">(Ask tab and Read new scans)</span>
+  <label style="display:flex;gap:8px;margin-top:12px;align-items:flex-start"><input type="radio" name="be" value="subscription" onchange="setBackend(this.value)">
+    <span><b>My Claude subscription</b> (Claude Code)<br><span class="muted" style="font-size:12.5px">Runs your own Claude Code, signed in with your Pro/Max plan — no API bill; uses your plan's usage limits. For your own use on this computer.</span><br><span id="cc-status" style="font-size:12.5px"></span></span></label>
+  <label style="display:flex;gap:8px;margin-top:12px;align-items:flex-start"><input type="radio" name="be" value="api" onchange="setBackend(this.value)">
+    <span><b>API key</b> (billed per use to your Anthropic account)<br><span class="muted" style="font-size:12.5px">Create a key at console.anthropic.com → API keys and paste it below. Saved only on this computer, not in OneDrive.</span></span></label>
+  <div id="k-status" class="muted" style="font-size:13px;margin:8px 0"></div>
   <input id="k-in" type="password" placeholder="sk-ant-…" style="width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px" autocomplete="off">
-  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button onclick="saveKey(true)">Remove saved key</button><button onclick="document.getElementById('m-key').classList.remove('on')">Cancel</button><button class="go" onclick="saveKey()">Save</button></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button onclick="saveKey(true)">Remove saved key</button><button onclick="document.getElementById('m-key').classList.remove('on')">Close</button><button class="go" onclick="saveKey()">Save key</button></div>
 </div></div>
 <main id="v-review" class="view">
   <aside>
@@ -206,7 +209,7 @@ function render() {
   $("#inbox").innerHTML = (S.inbox.length ? S.inbox.map(f => `<div><span>${esc(f.name)}</span>${f.transcribed ? '<span class="tag ok">read</span>' : f.held ? '<span class="tag new" title="Same PD as an existing transcription — see Review\\held">held</span>' : '<span class="tag new">new</span>'}</div>`).join("")
     : "<div>Empty — drop new scans into the Inbox folder.</div>") +
     (fresh ? `<div class="readbox" style="margin-top:8px;display:block"><button class="go" id="b-read" style="width:100%" onclick="readInbox()" ${S.reading && S.reading.running ? "disabled" : ""}>Read ${fresh} new scan${fresh > 1 ? "s" : ""}</button>
-      <div class="why" style="margin-top:4px;display:block">Claude reads each scan (≈ a few minutes and about $1–4 per scan with your API key), checks every sheet, then the uncertain readings appear below.</div></div>` : "");
+      <div class="why" style="margin-top:4px;display:block">Claude reads each scan (a few minutes; on your Claude subscription, or about $1–4 per scan with an API key), checks every sheet, then the uncertain readings appear below.</div></div>` : "");
   const byPd = {};
   items.forEach(i => (byPd[i.pd] = byPd[i.pd] || []).push(i));
   $("#list").innerHTML = Object.keys(byPd).map(pd => `<h3>${esc(pd)}</h3>` + byPd[pd].map(i =>
@@ -280,7 +283,7 @@ function closeLog() { $("#m-log").classList.remove("on"); }
 let RPOLL = null;
 async function readInbox() {
   const k = await api("/api/chat/key");
-  if (!k.configured) { alert("Reading scans uses the Claude API. Add your API key first (Ask tab → API key)."); return; }
+  if (!k.configured) { alert(k.backend === "subscription" ? "Claude Code is not signed in. Run  claude auth login  in a terminal once, then try again (or switch to an API key in Ask → AI settings)." : "Add your API key first (Ask tab → AI settings), or switch to your Claude subscription."); return; }
   await api("/api/process-inbox", {}); $("#m-log").classList.add("on"); $("#log").textContent = "Starting…";
   if (!RPOLL) RPOLL = setInterval(pollRead, 1500);
 }
@@ -383,7 +386,7 @@ async function welcome() {
   const k = await api("/api/chat/key");
   $("#msgs").innerHTML = `<div class="msg bot">Ask me anything about your costing history — prices, margins, customers, fabric use, PO prices,
     the scanned cutting orders. I query the data, draw charts and can save the numbers as CSV for Excel.
-    ${k.configured ? "" : `<br><br><b>First add a Claude API key</b> (button <i>API key</i> above) — each question is billed to your Anthropic account (typically a few US cents).`}</div>`;
+    ${k.configured ? "" : (k.backend === "subscription" ? `<br><br><b>Claude Code is not signed in.</b> Run <code>claude auth login</code> in a terminal once (see <i>AI settings</i>).` : `<br><br><b>First choose how to connect</b> (button <i>AI settings</i> above): your Claude subscription, or an API key billed per question (a few US cents).`)}</div>`;
   $("#a-sugg").innerHTML = SUGG.map(s => `<button onclick="$('#a-in').value=this.textContent;send()">${esc(s)}</button>`).join("");
 }
 function md(t) { try { return DOMPurify.sanitize(marked.parse(t)); } catch (e) { return esc(t).replace(/\n/g, "<br>"); } }
@@ -423,19 +426,27 @@ async function pollChat() {
     else if (e.type === "chart") drawChart(e.spec);
     else if (e.type === "file") addMsg("bot", `Saved <b>${esc(e.path)}</b> (${e.rows} rows). <a href="#" onclick="openIt('analysis');return false">Open the folder</a>`);
     else if (e.type === "error") { if (THINK) { THINK.remove(); THINK = null; } addMsg("err", esc(e.text)); }
-    else if (e.type === "done") { if (THINK) { THINK.remove(); THINK = null; } $("#a-cost").textContent = `Last answer ≈ $${e.cost_usd.toFixed(3)} · this chat ≈ $${e.session_cost_usd.toFixed(3)}`; }
+    else if (e.type === "done") { if (THINK) { THINK.remove(); THINK = null; } $("#a-cost").textContent = e.plan ? "Answered on your Claude plan" : `Last answer ≈ $${e.cost_usd.toFixed(3)} · this chat ≈ $${e.session_cost_usd.toFixed(3)}`; }
   }
   if (!r.busy && !r.events.some(e => e.type === "user")) { clearInterval(APOLL); APOLL = null; $("#a-send").disabled = false; if (THINK) { THINK.remove(); THINK = null; } }
 }
 async function newChat() { SID = (await api("/api/chat/new", {})).sid; SINCE = 0; $("#msgs").innerHTML = ""; $("#a-cost").textContent = ""; welcome(); }
 async function keyDlg() {
   const k = await api("/api/chat/key");
-  $("#k-status").textContent = k.configured ? `A key is set (${k.source}${k.hint ? ": " + k.hint : ""}).` : "No key set yet.";
-  $("#k-in").value = ""; $("#m-key").classList.add("on"); $("#k-in").focus();
+  showAi(k); $("#k-in").value = ""; $("#m-key").classList.add("on");
 }
+function showAi(k) {
+  document.querySelectorAll("input[name=be]").forEach(r => r.checked = r.value === k.backend);
+  const cc = k.claude_code || {};
+  $("#cc-status").innerHTML = !cc.installed ? "<span style='color:var(--warn)'>Claude Code is not installed on this computer.</span>"
+    : cc.logged_in ? "<span style='color:var(--ok)'>✓ Signed in (claude.ai account)</span>"
+    : "<span style='color:var(--warn)'>Not signed in" + (cc.expired ? " (sign-in expired)" : "") + " — run <code>claude auth login</code> in a terminal.</span>";
+  $("#k-status").textContent = k.has_key ? `A key is saved (${k.source}${k.hint ? ": " + k.hint : ""}).` : "No API key saved.";
+}
+async function setBackend(v) { showAi(await api("/api/chat/backend", {backend: v})); }
 async function saveKey(remove) {
   const k = await api("/api/chat/key", {key: remove ? "" : $("#k-in").value});
-  $("#k-in").value = ""; $("#m-key").classList.remove("on");
+  $("#k-in").value = ""; showAi(await api("/api/chat/key"));
   if (!$("#msgs").children.length || $("#msgs").children.length === 1) welcome();
 }
 try { const t = localStorage.getItem("tm-tab"); if (t && t !== "review") tab(t); } catch (e) {}
