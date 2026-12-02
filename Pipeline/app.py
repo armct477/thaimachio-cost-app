@@ -63,7 +63,7 @@ def queue():
 
 def state():
     q = queue()
-    transcribed = {os.path.basename(f)[3:-3] for f in glob.glob(os.path.join(config.TRANSCRIPTS, "pd_*.py"))}
+    transcribed = {os.path.basename(f)[3:-3] for f in config.transcript_files()}
     held = {os.path.basename(f)[3:-3] for f in glob.glob(os.path.join(config.REVIEW, "held", "pd_*.py"))}
     inbox = [{"name": os.path.basename(f), "transcribed": os.path.basename(f)[:-4] in transcribed,
               "held": os.path.basename(f)[:-4] in held}

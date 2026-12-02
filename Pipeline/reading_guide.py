@@ -23,7 +23,7 @@ def main():
     print("\nExamples read correctly:")
     for e in [e for e in labels.examples(n=60) if e["correct"]][:5]:
         print(f"  {e['true']}   {os.path.normpath(e['image'])}")
-    done = {os.path.basename(f)[3:-3] for f in glob.glob(os.path.join(config.TRANSCRIPTS, "pd_*.py"))}
+    done = {os.path.basename(f)[3:-3] for f in config.transcript_files()}
     todo = [os.path.basename(f) for f in sorted(glob.glob(os.path.join(config.INBOX, "*.pdf")))
             if os.path.basename(f)[:-4] not in done]
     print(f"\nInbox scans still to read ({len(todo)}): " + (", ".join(todo) if todo else "none"))

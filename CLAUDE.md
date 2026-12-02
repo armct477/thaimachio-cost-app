@@ -61,6 +61,14 @@ pairs into `Settings\english.json`). A scan whose PD already exists is held in `
   API key: `ANTHROPIC_API_KEY` or the key the user saves in the Ask tab (stored in `%LOCALAPPDATA%\ThaimachioCostApp\`,
   outside OneDrive). Never enter a key for the user. Each answer shows its approximate cost.
 
+## Shared team repo (anonymised)
+`Tools\publish_repo.ps1` rebuilds `..\thaimachio-cost-app` (private GitHub repo for the user's teammates): `make_public_repo.py`
+copies the code and replaces customer / brand / staff / supplier / mill names with pseudonyms (user chose "names only":
+company name and prices stay), regenerates Reference files and history.db, then Finalize runs in the copy,
+`sanitize_xlsx.py` strips Excel author/path metadata and `leak_scan.py` searches every file (incl. xlsx/db/pdf) for real
+names, Thai names and personal paths — it must report 0 hits before committing. Never copy scans, Labels, Review, Cost69F
+or the original Reference files into the repo. Commit from that folder with the GitHub no-reply identity.
+
 ## Rules to keep
 - Answers live only in `Settings\confirmations.json` (written by the review page); never hand-edit `Output\` workbooks.
 - Auto-accept: stack weights on a sheet where stacks − leftover = NT (±0.005 kg) are trusted; only flagged stacks on

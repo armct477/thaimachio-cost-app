@@ -167,7 +167,7 @@ def _transcribed_page_index():
     if _PAGE_INDEX is None:
         import glob, importlib.util
         _PAGE_INDEX = {}
-        for f in glob.glob(os.path.join(config.TRANSCRIPTS, "pd_*.py")):
+        for f in config.transcript_files():
             try:
                 spec = importlib.util.spec_from_file_location("_pi", f)
                 m = importlib.util.module_from_spec(spec)

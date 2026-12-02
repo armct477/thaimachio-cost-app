@@ -88,6 +88,53 @@ def add_usage(usage, resp):
         usage["cache_write"] += g("cache_creation_input_tokens")
 
 
+DEMO_RULES = """
+
+## PRIVACY MODE (shared demo copy) — overrides the rules above
+This copy of the app is shared outside the company. Do NOT write any real person or company name anywhere.
+- job.customer → "Demo Customer"; job.sales → "Demo Sales"; print/embroidery supplier and top_notes.supplier_name →
+  "Demo Supplier" (a second one "Demo Supplier 2"); fabric mills / companies → "Demo Mill".
+- name / job_name / notes / issues / detail / type: describe the garment only; write [customer], [sales], [supplier] or
+  [mill] where a name would go; never quote handwritten names, brands or logos.
+- Write ALL text in English — no Thai characters at all (the submission is rejected if any remain). Leave 'english' empty.
+Numbers, codes, PO numbers, dates and sizes are written exactly as usual."""
+PLACEHOLDER = {"customer": "Demo Customer", "sales": "Demo Sales", "print_supplier": "Demo Supplier",
+               "emb_supplier": "Demo Supplier", "job_name": None}
+
+
+def privacy_problems(pd):
+    """Demo mode: Thai text anywhere = possible name leak → send back to Claude."""
+    import english
+    bad = []
+    def walk(o, path):
+        if isinstance(o, str) and english.has_thai(o):
+            bad.append(path)
+        elif isinstance(o, dict):
+            for k, v in o.items():
+                if isinstance(k, str) and english.has_thai(k) and k not in english_keys_allowed:
+                    bad.append(f"{path}.{k}")
+                walk(v, f"{path}.{k}")
+        elif isinstance(o, (list, tuple)):
+            for i, v in enumerate(o):
+                walk(v, f"{path}[{i}]")
+    walk(pd, "PD")
+    return [f"Privacy mode: Thai text is not allowed (found at {', '.join(bad[:6])}{' …' if len(bad) > 6 else ''}). "
+            "Rewrite in English with placeholders."] if bad else []
+
+
+english_keys_allowed = {"ต้นทุนปก", "ต้นทุนกระดุม", "ต้นทุนซิป", "ต้นทุนห่วง", "ต้นทุนเทปสะท้อนแสง", "ต้นทุนเชือก", "ต้นทุนอื่นๆ"}
+
+
+def apply_placeholders(pd):
+    job = pd.get("job") or {}
+    for k, v in PLACEHOLDER.items():
+        if v and job.get(k):
+            job[k] = v
+    if (pd.get("top_notes") or {}).get("supplier_name"):
+        pd["top_notes"]["supplier_name"] = "Demo Supplier"
+    return pd
+
+
 def _client():
     import anthropic
     import chat
@@ -311,14 +358,14 @@ def _examples():
 def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
     """Run the agent on one scan. Returns {"ok", "path", "pd", "cost_usd", "turns", "warnings"}."""
     import pymupdf
-    out_dir = out_dir or config.TRANSCRIPTS
+    out_dir = out_dir or config.NEW_TRANSCRIPTS
     stem = os.path.splitext(os.path.basename(pdf_path))[0]
     doc = pymupdf.open(pdf_path)
     conv = io.open(os.path.join(config.TRANSCRIPTS, "CONVENTIONS.md"), encoding="utf-8").read()
     conv = conv.split("## Learn from earlier corrections")[0]
     names = config.load_settings("names")
     name_txt = json.dumps({k: v for k, v in names.items() if not k.startswith("_")}, ensure_ascii=False)[:3000]
-    system = SYSTEM_TMPL.format(conventions=conv, names=name_txt)
+    system = SYSTEM_TMPL.format(conventions=conv, names=name_txt) + (DEMO_RULES if config.DEMO else "")
     try:
         import labels
         conf = labels.confusions()
@@ -399,6 +446,9 @@ def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
                     pd = normalise(dict(inp["transcription"]))
                     pd["source_pdf"] = os.path.basename(pdf_path)
                     errs, warns = validate(pd, have)
+                    if config.DEMO:
+                        pd = apply_placeholders(pd)
+                        errs += privacy_problems(pd)
                     dup = any("already has a transcription" in e for e in errs)
                     errs = [e for e in errs if "already has a transcription" not in e]
                     if errs and submits < 4:
@@ -407,14 +457,14 @@ def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
                                         "content": "Not saved. Fix and resubmit:\n- " + "\n- ".join(errs)})
                         continue
                     target_dir = out_dir
-                    if (dup or errs) and out_dir == config.TRANSCRIPTS:      # never let a doubtful file into the pipeline
+                    if (dup or errs) and out_dir == config.NEW_TRANSCRIPTS:      # never let a doubtful file into the pipeline
                         target_dir = os.path.join(config.REVIEW, "held")
                         os.makedirs(target_dir, exist_ok=True)
                         warns.insert(0, (f"{pd['pd']} already exists" if dup else "the transcription still has problems")
                                      + " — held in Review\\held\\ for you to decide.")
                     path = os.path.join(target_dir, f"pd_{stem}.py")
                     write_py(pd, path, f"{MODEL}, {datetime.date.today().isoformat()}")
-                    n_en = merge_english(inp.get("english") or {}) if target_dir == config.TRANSCRIPTS else 0
+                    n_en = merge_english(inp.get("english") or {}) if target_dir == config.NEW_TRANSCRIPTS and not config.DEMO else 0
                     saved, warnings = path, warns + errs
                     emit(f"  saved {os.path.relpath(path, config.ROOT)} ({len(pd['pages'])} cutting orders"
                          + (f", {n_en} new English translations" if n_en else "") + ")")
@@ -434,7 +484,7 @@ def read_scan(pdf_path, out_dir=None, emit=print, max_turns=MAX_TURNS):
 
 
 def pending_scans():
-    done = {os.path.basename(f)[3:-3] for f in glob.glob(os.path.join(config.TRANSCRIPTS, "pd_*.py"))}
+    done = {os.path.basename(f)[3:-3] for f in config.transcript_files()}
     held = {os.path.basename(f)[3:-3] for f in glob.glob(os.path.join(config.REVIEW, "held", "pd_*.py"))}
     return [f for f in sorted(glob.glob(os.path.join(config.INBOX, "*.pdf")))
             if os.path.splitext(os.path.basename(f))[0] not in done | held]

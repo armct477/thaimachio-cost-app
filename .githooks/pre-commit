@@ -1,0 +1,5 @@
+#!/bin/sh
+# Privacy guard: blocks commits with scans, demo output or new Thai text (possible real names). See Tools/privacy_check.py.
+PY=python
+command -v python >/dev/null 2>&1 || PY=python3
+exec "$PY" Tools/privacy_check.py --staged

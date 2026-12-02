@@ -1,0 +1,3 @@
+This file switches the shared copy into demo mode (see Pipeline/config.py and README "Demo with a real scan").
+Everything the app writes goes to Demo/ (git-ignored); the reading agent writes placeholders instead of names and no Thai.
+Do not delete it — the privacy check blocks commits without it.

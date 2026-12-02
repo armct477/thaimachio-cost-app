@@ -310,7 +310,7 @@ def stale(path=DB_PATH):
     t = os.path.getmtime(path)
     srcs = [COST69F, config.PO_FILE,] if os.path.exists(COST69F) else []
     srcs += [ os.path.join(config.SETTINGS, "english.json"), os.path.join(config.SETTINGS, "confirmations.json")]
-    srcs += [os.path.join(config.TRANSCRIPTS, f) for f in os.listdir(config.TRANSCRIPTS) if f.endswith(".py")]
+    srcs += config.transcript_files()
     return any(os.path.exists(s) and os.path.getmtime(s) > t for s in srcs)
 
 

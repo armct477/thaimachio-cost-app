@@ -21,3 +21,5 @@ __pycache__/
 # secrets
 .env
 *api_key*
+# demo runs (real scans read in the shared copy) — never committed
+Demo/

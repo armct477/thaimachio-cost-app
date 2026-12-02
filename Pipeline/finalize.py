@@ -78,7 +78,7 @@ def main():
     q = json.load(io.open(config.QUEUE_FILE, encoding="utf-8-sig")) if os.path.exists(config.QUEUE_FILE) else {"items": []}
     pending_src = {i["src"] for i in q["items"] if i.get("status") != "done"}
     done_src = set()
-    for f in glob.glob(os.path.join(config.TRANSCRIPTS, "pd_*.py")):
+    for f in config.transcript_files():
         done_src.add(os.path.basename(f)[3:-3] + ".pdf")
     for f in glob.glob(os.path.join(config.INBOX, "*.pdf")):
         name = os.path.basename(f)

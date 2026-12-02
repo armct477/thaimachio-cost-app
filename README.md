@@ -40,6 +40,7 @@ and server-side refusal fallback.
 ```bash
 pip install -r requirements.txt          # Python 3.11+
 python Pipeline/app.py                   # → http://127.0.0.1:8765   (Windows: double-click "Start Review.bat")
+git config core.hooksPath .githooks      # privacy guard (see "Demo with a real scan")
 ```
 - **Claude API key** (needed for *Read new scans* and *Ask*): set `ANTHROPIC_API_KEY`, or paste it in Ask → *API key*
   (saved in your user app-data folder, never in the repo). Cost is shown per answer / per scan.
@@ -52,7 +53,26 @@ confidential and **not included**. Customer, brand, staff, print/embroidery-supp
 pseudonyms (`Customer 007`, `Sales C`, `Supplier 05`, `Mill 12`); prices and quantities are real. Included:
 `Data/history.db` (382 costed jobs, PO lines, 5 transcribed PDs), anonymised `Reference/` files with the same layout the
 code expects, the 5 PD transcriptions in `Pipeline/pdin/`, and `Output/` (workbook + cost sheets built from them).
-Without scans the Review tab has no close-ups and *Read new scans* needs your own scan in `Inbox/`.
+Without scans the Review tab has no close-ups and *Read new scans* needs a scan in `Inbox/` — see the privacy rules below.
+
+## Demo with a real scan — privacy rules
+This copy runs in **demo mode** (file `DEMO_MODE`): everything the app writes — transcriptions of new scans, review
+answers, translations, the rebuilt workbook, history.db, review files — goes to `Demo/`, which git ignores. While reading a
+scan, Claude is told to write placeholders (`Demo Customer`, `Demo Sales`, `Demo Supplier`, `Demo Mill`, `[customer]` in notes)
+and no Thai; a transcription that still contains Thai is sent back, and after 4 tries it is held in `Demo/Review/held/`,
+never used.
+
+**Before your first commit, turn on the privacy guard:** `git config core.hooksPath .githooks`. It blocks commits that
+contain `Demo/`, `Inbox/`, `Processed/`, `Labels/` or `Review/` files, images/PDFs outside `Output/`, new Thai text, or
+edits to `Data/`, `Reference/` or `Output/`. The same check runs on GitHub for every push (`.github/workflows/privacy.yml`).
+
+Limits — please read:
+- **Best practice: demo real data on the owner's private app**, and use this copy with the anonymised data.
+- A scan you read here is **sent to the Claude API** (Anthropic) to be transcribed — only do this with the company's OK.
+- The placeholders rely on Claude following instructions; the automatic checks catch Thai text and known file types,
+  but **not a real name written in English letters** (e.g. a new customer spelled in English on the sheet). Look at
+  `Demo/pdin/` before showing it, and never copy files from `Demo/` into committed folders.
+- The scan itself and Claude's zoomed crops stay on your computer in `Inbox/` / memory; delete the scan after the demo.
 
 ## Results so far
 - Transcription: first readings correct for 91% of 77 reviewed values; 31/35 cutting orders reconcile exactly; audit 518/518.

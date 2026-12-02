@@ -275,7 +275,8 @@ def load_all(pdin_dir=None):
     price_over = {(x["pd"], x["code"]): x["price"] for x in policy.get("price_overrides", [])}
     name_fix = names.get("customer_name_fixes", {})
     pds = [_pd918()]
-    for f in sorted(glob.glob(os.path.join(pdin_dir, "pd_*.py"))):
+    files = sorted(glob.glob(os.path.join(pdin_dir, "pd_*.py"))) if pdin_dir != config.TRANSCRIPTS else config.transcript_files()
+    for f in files:
         try:                                   # one broken transcription must not stop the whole pipeline
             pd_ = _from_agent(_load(f))
             if pd_["pages"]:
