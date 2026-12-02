@@ -1,0 +1,67 @@
+# Thai Machio Cost App — agentic costing from handwritten cutting orders
+
+**Problem.** Thai Machio Co., Ltd. (garment manufacturer, Thailand) costs every production order (PD) by hand: handwritten
+Thai cutting orders (stack weights, net weight, pieces cut), job forms and supplier packing lists are re-typed into Excel
+cost sheets, and new jobs are priced from memory. It is slow, error-prone and leaves no structured history.
+
+**Solution.** A local web app with three tabs:
+
+| Tab | What it does | AI |
+|---|---|---|
+| **Review** | *Read new scans* → a Claude agent transcribes each scanned PD; only uncertain readings are queued for a person, one at a time with a close-up; **Finalize** rebuilds the Excel workbook + cost-sheet PDFs | Claude API agent with vision + tools; human-in-the-loop |
+| **Pricing** | Recommended selling price for a new job (garment, sleeve, qty, fabric code, print/embroidery, customer) | comparable-jobs model on 382 past jobs |
+| **Ask** | Chat over the data: questions → SQL → charts / CSV / price recommendations | Claude API agent with tools |
+
+## Architecture
+```
+Inbox/*.pdf ──► reader.py (Claude agent)                        Settings/*.json (rules, names, answers, Thai→English)
+                 tools: view_region · check_sheet ·                     │
+                 lookup_code · lookup_po · submit_transcription         ▼
+                        │                                  review_queue.py ──► Review tab (snippet, suggestions,
+                        ▼                                       ▲               live "sheet adds up" check)
+               Pipeline/pdin/pd_<scan>.py ──► pdmodel.py ───────┘                       │ answers.py
+                                                  │                                       ▼
+                                                  ▼                         Settings/confirmations.json + Labels/ (image/label pairs
+             finalize.py: build_multi.py → add_lookup_multi.ps1 (Excel)       = few-shot examples for the reader)
+                          → audit_multi.py (518 checks, English-only) → export_cost.ps1 (PDF)
+                                                  │
+                                                  ▼
+             Output/Thaimachio Cost Workbook.xlsx + Cost Sheets <Mon YY>.pdf      history.py → Data/history.db
+                                                                                      ├── pricing.py  (Pricing tab)
+                                                                                      └── chat.py     (Ask tab, Claude agent)
+```
+Key design choices: the **reconciliation rule** (Σ stack weights − leftover = NT; pieces = plies × mark) is both the
+agent's self-check tool and the auto-accept rule (readings on sheets that add up are trusted, so people only review the
+rest); every human answer becomes a labelled example for the next reading; all outputs are English via
+`Settings/english.json`; Claude calls use `claude-opus-5-5` (effort high for reading, medium for chat), prompt caching
+and server-side refusal fallback.
+
+## Setup
+```bash
+pip install -r requirements.txt          # Python 3.11+
+python Pipeline/app.py                   # → http://127.0.0.1:8765   (Windows: double-click "Start Review.bat")
+```
+- **Claude API key** (needed for *Read new scans* and *Ask*): set `ANTHROPIC_API_KEY`, or paste it in Ask → *API key*
+  (saved in your user app-data folder, never in the repo). Cost is shown per answer / per scan.
+- **Finalize** (workbook + PDFs) uses Excel through COM → Windows with Microsoft Excel. Pricing, Ask, Review and the
+  reading agent work on any OS.
+
+## What is in this repo (anonymised)
+The real scans, handwriting crops, the company's costing workbook (Cost69F.xlsx), PO list and inventory map are
+confidential and **not included**. Customer, brand, staff, print/embroidery-supplier and fabric-mill names are replaced by
+pseudonyms (`Customer 007`, `Sales C`, `Supplier 05`, `Mill 12`); prices and quantities are real. Included:
+`Data/history.db` (382 costed jobs, PO lines, 5 transcribed PDs), anonymised `Reference/` files with the same layout the
+code expects, the 5 PD transcriptions in `Pipeline/pdin/`, and `Output/` (workbook + cost sheets built from them).
+Without scans the Review tab has no close-ups and *Read new scans* needs your own scan in `Inbox/`.
+
+## Results so far
+- Transcription: first readings correct for 91% of 77 reviewed values; 31/35 cutting orders reconcile exactly; audit 518/518.
+- Pricing (leave-one-out on 382 jobs): recommended price within ±10% of the price actually charged for 47% of jobs,
+  ±20% for 63% (median error 12%).
+- Not yet measured: the in-app reading agent end-to-end against the reviewed answers (evaluation harness is next).
+
+## Files
+`Pipeline/app.py` server · `ui/index.html` UI · `reader.py` reading agent · `chat.py` Ask agent · `pricing.py` ·
+`history.py` · `pdmodel.py` data model · `build_multi.py` workbook · `audit_multi.py` independent checks ·
+`english.py` translation · `review_queue.py` / `answers.py` review loop · `pdin/CONVENTIONS.md` reading rules ·
+`CLAUDE.md` operating notes for Claude Code.

@@ -1,0 +1,23 @@
+# confidential inputs — never commit scans or handwriting
+Inbox/*
+Processed/*
+!Inbox/.gitkeep
+!Processed/.gitkeep
+Labels/*
+!Labels/.gitkeep
+Review/*
+!Review/.gitkeep
+Reference/Cost69F.xlsx
+# generated / scratch
+Output/Archive/
+Output/Analysis/
+Pipeline/_work/
+Data/backtest.json
+Data/*.tmp
+__pycache__/
+*.pyc
+*.tmp
+~$*
+# secrets
+.env
+*api_key*

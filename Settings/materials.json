@@ -1,0 +1,50 @@
+{
+ "_help": "Per-PD fabric PO per code, and extra materials outside the cutting orders' NT.",
+ "PD69-8/9": {
+  "po_by_code": {
+   "TCCT/R64-KIM-58": {
+    "po": 19401,
+    "note": "PO 19401/69 is written on the price line of the job detail form; PO.xlsx tab 69: 19401 = TCCT/R64-KIM-58 (red), Mill 34, 420 yd @ 55."
+   }
+  },
+  "extra": [
+   {
+    "code": "TR180/W-KIM-44",
+    "qty": 12,
+    "unit": "yd",
+    "po": null,
+    "line": "Fabric cost",
+    "note": "White trim fabric (180-thread), 12 yd for 500 pcs, written on 950/47472; not part of NT"
+   },
+   {
+    "code": "TCCT/B-SNT-58",
+    "qty": 1,
+    "unit": "yd",
+    "po": 19402,
+    "line": "Fabric cost",
+    "note": "Repair re-cut 955/47721: 1 yd black (sheet has no code/NT, so it is not in Cutting Summary)"
+   },
+   {
+    "code": "TCCT/R64-KIM-58",
+    "qty": 1,
+    "unit": "yd",
+    "po": 19401,
+    "line": "Fabric cost",
+    "note": "Repair re-cut 955/47721: 1 yd red"
+   }
+  ]
+ },
+ "PD69-8/3": {
+  "po_by_code": {},
+  "extra": [
+   {
+    "code": "YS/W-SST-60",
+    "qty": 43,
+    "unit": "yd",
+    "po": null,
+    "line": "Fabric cost",
+    "note": "Fusible interlining 43 yd, row 17 of 950/47470 'Cut old accumulated interlining' (old stock); not part of NT"
+   }
+  ]
+ }
+}

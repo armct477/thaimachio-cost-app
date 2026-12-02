@@ -1,0 +1,20 @@
+{
+ "_help": "How the pipeline decides. Edit with care.",
+ "reconcile_tolerance_kg": 0.005,
+ "auto_accept": {
+  "enabled": true,
+  "rule": "Stack readings on a cutting order whose stacks − leftover equals NT (within tolerance) are trusted and not sent to review; they are counted as 'trusted, not reviewed'."
+ },
+ "no_po_price": "inventory_map",
+ "price_overrides": [],
+ "po_tab_default": "69",
+ "per_unit_basis": "order_amount",
+ "leftover_costed": false,
+ "uncosted_materials": [
+  {
+   "pd": "PD69-8/9",
+   "what": "fabric piping (piping) 22 yd",
+   "why": "no code; user decided not to cost it"
+  }
+ ]
+}

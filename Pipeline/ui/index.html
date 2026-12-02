@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thaimachio Cost App</title>
+<style>
+  :root{--navy:#1F3864;--ink:#1d2433;--muted:#667085;--line:#e4e7ec;--bg:#f6f7fb;--card:#fff;--ok:#067647;--okbg:#dcfae6;
+        --warn:#b42318;--warnbg:#fee4e2;--amber:#b54708;--amberbg:#fef0c7;--accent:#2e5aac}
+  *{box-sizing:border-box} html,body{margin:0;height:100%}
+  body{font-family:"Segoe UI","Leelawadee UI","Tahoma",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-size:14px}
+  header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:var(--navy);color:#fff;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0 8px 0 0;font-weight:600;letter-spacing:.2px}
+  .chip{background:rgba(255,255,255,.12);border-radius:999px;padding:4px 11px;font-size:12.5px;white-space:nowrap}
+  .chip b{font-weight:700}
+  header .sp{flex:1}
+  button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+  button:hover{border-color:#b9c0cc} button:disabled{opacity:.5;cursor:default}
+  header button{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
+  header button.primary{background:#fff;color:var(--navy);font-weight:600;border-color:#fff}
+  .banner{background:var(--amberbg);color:var(--amber);padding:6px 18px;font-size:13px}
+  main{display:grid;grid-template-columns:290px 1fr;height:calc(100% - 52px)}
+  aside{border-right:1px solid var(--line);background:#fff;overflow:auto;padding:10px 0}
+  aside h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 14px 6px}
+  .qi{display:flex;gap:8px;align-items:flex-start;padding:6px 14px;cursor:pointer;border-left:3px solid transparent}
+  .qi:hover{background:#f2f4f8} .qi.cur{background:#eef3ff;border-left-color:var(--accent)}
+  .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:#d0d5dd}
+  .dot.done{background:var(--ok)} .dot.skipped{background:#f79009}
+  .qi .t{font-size:13px;line-height:1.3} .qi .s{font-size:11.5px;color:var(--muted)}
+  .inbox{margin:4px 14px 10px;font-size:12.5px} .inbox div{padding:3px 0;display:flex;justify-content:space-between;gap:6px}
+  .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#f2f4f7;color:var(--muted);white-space:nowrap}
+  .tag.new{background:var(--amberbg);color:var(--amber)} .tag.ok{background:var(--okbg);color:var(--ok)}
+  section{overflow:auto;padding:22px 28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:1000px;margin:0 auto;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .card .hd{padding:16px 22px 10px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .card .hd .pd{font-weight:700;color:var(--navy);font-size:16px}
+  .card .hd .where{color:var(--muted)} .card .hd .prog{margin-left:auto;color:var(--muted);font-size:12.5px}
+  .bar{height:4px;background:#eef0f4;border-radius:0 0 4px 4px;overflow:hidden} .bar i{display:block;height:100%;background:var(--accent)}
+  .snip{padding:18px 22px;background:#fbfbfd;border-bottom:1px solid var(--line);text-align:center}
+  .snip img{max-width:100%;max-height:340px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:zoom-in}
+  .snip .none{color:var(--muted);padding:40px}
+  .body{padding:18px 22px 22px;display:grid;gap:14px}
+  .field{font-size:13px;color:var(--muted)} .field b{color:var(--ink);font-size:15px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  #val{font-size:26px;font-weight:700;padding:8px 12px;width:260px;border:2px solid var(--accent);border-radius:10px;color:var(--ink)}
+  #val:focus{outline:3px solid #c7d7fe}
+  .alt{font-size:16px;font-weight:600;padding:8px 14px}
+  .alt small{display:block;font-size:10.5px;font-weight:500;color:var(--ok)}
+  .check{padding:10px 12px;border-radius:10px;font-size:13.5px}
+  .check.ok{background:var(--okbg);color:var(--ok)} .check.bad{background:var(--warnbg);color:var(--warn)}
+  .why{font-size:12.5px;color:var(--muted);line-height:1.45}
+  .actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .actions .go{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;padding:9px 18px}
+  .keys{font-size:11.5px;color:var(--muted)} kbd{background:#f2f4f7;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px}
+  .empty{max-width:640px;margin:60px auto;text-align:center;color:var(--muted)} .empty h2{color:var(--ink)}
+  .modal{position:fixed;inset:0;background:rgba(16,24,40,.6);display:none;align-items:center;justify-content:center;z-index:10}
+  .modal.on{display:flex} .modal .in{background:#fff;border-radius:12px;max-width:92vw;max-height:92vh;overflow:auto;padding:12px}
+  .modal img{display:block;max-width:88vw}
+  .modal .in.log{width:min(860px,92vw);font-family:Consolas,monospace;font-size:12.5px;white-space:pre-wrap;padding:18px}
+  .modal .x{position:sticky;top:0;float:right}
+  .tabs{display:flex;gap:4px;background:rgba(255,255,255,.08);padding:3px;border-radius:10px}
+  .tabs button{background:transparent;border:0;color:#cdd6ea;padding:6px 14px;border-radius:8px;font-weight:600}
+  .tabs button.on{background:#fff;color:var(--navy)}
+  .view[hidden]{display:none!important}
+  .pane{height:calc(100% - 52px);overflow:auto;padding:22px 28px}
+  /* pricing */
+  .pgrid{display:grid;grid-template-columns:340px 1fr;gap:20px;max-width:1280px;margin:0 auto;align-items:start}
+  .form{display:grid;gap:12px;padding:18px}
+  .form label{display:grid;gap:4px;font-size:12.5px;color:var(--muted);font-weight:600}
+  .form input,.form select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}
+  .form .hint{font-weight:400;font-size:11.5px} .form label[hidden]{display:none}
+  #p-out{overflow-x:auto;min-width:0}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{flex:1;border:0;border-radius:0;padding:7px 4px;font-size:13px}
+  .seg button.on{background:var(--accent);color:#fff}
+  .go{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;padding:10px 18px}
+  .result{padding:20px 22px;display:grid;gap:18px}
+  .big{display:flex;gap:28px;align-items:flex-end;flex-wrap:wrap}
+  .big .p{font-size:40px;font-weight:800;color:var(--navy);line-height:1}
+  .big .p small{font-size:15px;font-weight:600;color:var(--muted)}
+  .kv{font-size:13px;color:var(--muted)} .kv b{display:block;color:var(--ink);font-size:18px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
+  .badge.high{background:var(--okbg);color:var(--ok)} .badge.medium{background:var(--amberbg);color:var(--amber)} .badge.low{background:var(--warnbg);color:var(--warn)}
+  table.t{border-collapse:collapse;width:100%;font-size:13px}
+  table.t th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--line);padding:6px 8px}
+  table.t td{border-bottom:1px solid #f0f2f5;padding:6px 8px;vertical-align:top}
+  table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
+  table.t tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+  .muted{color:var(--muted)} h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .warnbox{background:var(--amberbg);color:var(--amber);padding:8px 12px;border-radius:8px;font-size:13px}
+  /* ask */
+  .chat{max-width:980px;margin:0 auto;display:flex;flex-direction:column;height:100%}
+  .msgs{flex:1;min-height:0;overflow:auto;padding:4px 2px 16px;display:flex;flex-direction:column;gap:12px}
+  .msg{flex:none;padding:12px 16px;border-radius:12px;line-height:1.5;max-width:100%;overflow-x:auto}
+  .msg.user{background:var(--accent);color:#fff;align-self:flex-end;max-width:75%}
+  .msg.bot{background:#fff;border:1px solid var(--line)}
+  .msg.bot table{border-collapse:collapse;font-size:13px;margin:6px 0} .msg.bot th,.msg.bot td{border:1px solid var(--line);padding:4px 8px;text-align:left}
+  .msg.bot p{margin:.4em 0} .msg.bot code{background:#f2f4f7;padding:1px 4px;border-radius:4px;font-size:12.5px}
+  .msg.tool{font-size:12px;color:var(--muted);padding:2px 6px;font-family:Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .msg.err{background:var(--warnbg);color:var(--warn)}
+  .msg.chart{background:#fff;border:1px solid var(--line);height:380px}
+  .composer{display:flex;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .composer textarea{flex:1;font:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;resize:none;height:64px}
+  .chips2{display:flex;gap:8px;flex-wrap:wrap} .chips2 button{font-size:12.5px;border-radius:999px;padding:5px 12px;background:#fff}
+  .askbar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .askbar .sp{flex:1}
+  @media (max-width:800px){main{grid-template-columns:1fr} aside{display:none} #val{width:100%} .pgrid{grid-template-columns:1fr} .pane{padding:16px}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+</head>
+<body>
+<header>
+  <h1>Thaimachio Cost</h1>
+  <nav class="tabs"><button data-tab="review" class="on" onclick="tab('review')">Review</button><button data-tab="pricing" onclick="tab('pricing')">Pricing</button><button data-tab="ask" onclick="tab('ask')">Ask</button></nav>
+  <span class="chip rv" id="c-wait"></span>
+  <span class="chip rv" id="c-trust"></span>
+  <span class="chip rv" id="c-acc"></span>
+  <span class="chip" id="c-wb"></span>
+  <span class="sp"></span>
+  <button onclick="openIt('workbook')">Open workbook</button>
+  <button onclick="openIt('output')">Output folder</button>
+  <button class="rv" onclick="refreshQueue()">Refresh queue</button>
+  <button class="primary rv" id="b-fin" onclick="finalize()">Finalize</button>
+</header>
+<div class="banner" id="testbanner" style="display:none">Test mode — answers go to a test copy of Settings and Labels, not your real data.</div>
+<div id="v-pricing" class="view pane" hidden>
+  <div class="pgrid">
+    <div class="card"><div class="form">
+      <div><b>New job</b><div class="muted" style="font-size:12.5px">Recommended price per piece from comparable past jobs.</div></div>
+      <label>Garment type<select id="p-garment"></select></label>
+      <label>Sleeve<select id="p-sleeve"></select></label>
+      <label>Order quantity (pcs)<input id="p-qty" type="number" min="1" value="1000"></label>
+      <label>Body fabric inventory code<input id="p-code" list="dl-codes" placeholder="e.g. TK45/O7-JST-36" autocomplete="off">
+        <span class="hint">Used for the current fabric price (latest PO) and fabric use per piece.</span></label>
+      <label>Print / embroidery<div class="seg" id="p-deco"><button data-v="none" class="on">None</button><button data-v="print">Print</button><button data-v="embroidery">Embroidery</button><button data-v="both">Both</button></div></label>
+      <label id="l-pq" hidden>Print quote per pc (THB) <span class="hint">optional</span><input id="p-pq" type="number" step="0.25" min="0"></label>
+      <label id="l-eq" hidden>Embroidery quote per pc (THB) <span class="hint">optional</span><input id="p-eq" type="number" step="0.25" min="0"></label>
+      <label>Customer <span class="hint">optional — past jobs for a repeat customer count more</span><input id="p-cust" list="dl-cust" autocomplete="off"></label>
+      <button class="go" onclick="recommend()">Recommend price</button>
+      <div class="muted" id="p-bt" style="font-size:12px;line-height:1.45"></div>
+    </div></div>
+    <div class="card" id="p-out"><div class="result"><div class="muted">Fill in the job on the left and press <b>Recommend price</b>.</div></div></div>
+  </div>
+  <datalist id="dl-codes"></datalist><datalist id="dl-cust"></datalist>
+</div>
+<div id="v-ask" class="view pane" hidden>
+  <div class="chat">
+    <div class="askbar"><b>Ask about your data</b><span class="muted" style="font-size:12.5px">Claude queries the history database (Cost69F jobs, PO.xlsx, the scanned cutting orders), charts it and explains.</span>
+      <span class="sp"></span><span class="muted" id="a-cost" style="font-size:12px"></span>
+      <button onclick="openIt('analysis')">CSV exports</button><button onclick="keyDlg()">API key</button><button onclick="newChat()">New chat</button></div>
+    <div class="msgs" id="msgs"></div>
+    <div class="chips2" id="a-sugg"></div>
+    <div class="composer"><textarea id="a-in" placeholder="e.g. Show monthly revenue and margin % for 2026 as a chart" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+      <button class="go" id="a-send" onclick="send()">Send</button></div>
+  </div>
+</div>
+<div class="modal" id="m-key"><div class="in" style="width:min(520px,92vw);padding:20px">
+  <b>Claude API key</b>
+  <p class="muted" style="font-size:13px">The Ask tab calls the Claude API (billed per use to your Anthropic account). Create a key at console.anthropic.com → API keys and paste it here. It is saved only on this computer (in your local app-data folder, not in OneDrive).</p>
+  <div id="k-status" class="muted" style="font-size:13px;margin-bottom:8px"></div>
+  <input id="k-in" type="password" placeholder="sk-ant-…" style="width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px" autocomplete="off">
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button onclick="saveKey(true)">Remove saved key</button><button onclick="document.getElementById('m-key').classList.remove('on')">Cancel</button><button class="go" onclick="saveKey()">Save</button></div>
+</div></div>
+<main id="v-review" class="view">
+  <aside>
+    <h3>Inbox</h3><div class="inbox" id="inbox"></div>
+    <h3>Review queue</h3><div id="list"></div>
+  </aside>
+  <section id="main"></section>
+</main>
+<div class="modal" id="m-page" onclick="this.classList.remove('on')"><div class="in"><img id="m-img" alt="Full page"></div></div>
+<div class="modal" id="m-log"><div class="in log"><button class="x" onclick="closeLog()">Close</button><div id="log"></div></div></div>
+<script>
+let S = null, cur = null, polling = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = v => (typeof v === "number") ? (Math.round(v * 100) / 100).toLocaleString("en-US", {maximumFractionDigits: 2}) : esc(v);
+async function api(p, body) {
+  const r = await fetch(p, body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  return r.json();
+}
+async function load(keep) {
+  S = await api("/api/state");
+  const byName = (a, b) => a.localeCompare(b, "en", {numeric: true});
+  S.queue.items = (S.queue.items || []).map((x, n) => [x, n]).sort((a, b) => byName(a[0].pd, b[0].pd) || a[1] - b[1]).map(x => x[0]);
+  const items = S.queue.items;
+  if (!keep || !items.find(i => i.id === cur)) {
+    const nxt = items.find(i => i.status === "pending") || items.find(i => i.status === "skipped");
+    cur = nxt ? nxt.id : null;
+  }
+  render();
+  if (S.finalize.running && !polling) polling = setInterval(pollFin, 1000);
+  if (S.reading && S.reading.running && !RPOLL) { $("#m-log").classList.add("on"); RPOLL = setInterval(pollRead, 1500); }
+}
+function render() {
+  const items = S.queue.items || [];
+  const waiting = items.filter(i => i.status !== "done").length;
+  $("#c-wait").innerHTML = `<b>${waiting}</b> to review`;
+  $("#c-trust").innerHTML = `<b>${S.queue.trusted_not_reviewed || 0}</b> trusted · ${S.queue.sheets_reconciled || 0}/${S.queue.sheets || 0} sheets add up`;
+  $("#c-acc").innerHTML = S.labels && S.labels.accuracy != null ? `First reading <b>${Math.round(S.labels.accuracy * 100)}%</b> right · ${S.labels.labels} labels` : "No labels yet";
+  $("#c-wb").textContent = S.workbook.updated ? `Workbook updated ${S.workbook.updated}` : "No workbook yet";
+  $("#testbanner").style.display = S.test_mode ? "block" : "none";
+  const fresh = S.inbox.filter(f => !f.transcribed && !f.held).length;
+  $("#inbox").innerHTML = (S.inbox.length ? S.inbox.map(f => `<div><span>${esc(f.name)}</span>${f.transcribed ? '<span class="tag ok">read</span>' : f.held ? '<span class="tag new" title="Same PD as an existing transcription — see Review\\held">held</span>' : '<span class="tag new">new</span>'}</div>`).join("")
+    : "<div>Empty — drop new scans into the Inbox folder.</div>") +
+    (fresh ? `<div class="readbox" style="margin-top:8px;display:block"><button class="go" id="b-read" style="width:100%" onclick="readInbox()" ${S.reading && S.reading.running ? "disabled" : ""}>Read ${fresh} new scan${fresh > 1 ? "s" : ""}</button>
+      <div class="why" style="margin-top:4px;display:block">Claude reads each scan (≈ a few minutes and about $1–4 per scan with your API key), checks every sheet, then the uncertain readings appear below.</div></div>` : "");
+  const byPd = {};
+  items.forEach(i => (byPd[i.pd] = byPd[i.pd] || []).push(i));
+  $("#list").innerHTML = Object.keys(byPd).map(pd => `<h3>${esc(pd)}</h3>` + byPd[pd].map(i =>
+    `<div class="qi ${i.id === cur ? "cur" : ""}" onclick="goIdx(${items.indexOf(i)})"><span class="dot ${i.status}"></span>
+     <div><div class="t">${esc(i.field_label || i.field)}</div><div class="s">${esc(i.where)} · ${fmt(i.answer ?? i.display_value ?? i.value)}</div></div></div>`).join("")).join("")
+    || `<div class="why" style="padding:0 14px">Nothing to review.</div>`;
+  const it = items.find(i => i.id === cur);
+  if (!it) {
+    $("#main").innerHTML = `<div class="empty"><h2>All reviewed ✓</h2>
+      <p>${S.queue.trusted_not_reviewed || 0} readings were trusted automatically because their sheets add up.</p>
+      <p>Press <b>Finalize</b> to rebuild the workbook, export the cost sheets and file the scans.</p>
+      ${items.some(i => i.status === "skipped") ? `<p><button onclick="unskip()">Bring back skipped items</button></p>` : ""}</div>`;
+    return;
+  }
+  const idx = items.indexOf(it), done = items.filter(i => i.status === "done").length;
+  const alts = (it.alternatives || []).map(a => `<button class="alt" onclick="pick(${a})">${fmt(a)}${it.reconcile_value != null && Math.abs(a - it.reconcile_value) < 0.005 && Math.abs(a - it.value) > 0.005 ? "<small>makes sheet exact</small>" : ""}</button>`).join("");
+  const page = it.page ? `<a href="#" onclick="showCur();return false">View full page (${esc(it.src)}, p.${Number(it.page)})</a>` : esc(it.src);
+  $("#main").innerHTML = `<div class="card">
+    <div class="hd"><span class="pd">${esc(it.pd)}</span><span class="where">${esc(it.where)}</span>
+      <span class="prog">Item ${idx + 1} of ${items.length} · ${done} done</span></div>
+    <div class="bar"><i style="width:${Math.round(100 * done / items.length)}%"></i></div>
+    <div class="snip">${it.snip ? `<img src="/review/${esc(it.snip)}?t=${Date.now()}" alt="Snippet" onclick="${it.page ? "showCur()" : ""}">` : `<div class="none">No snippet for this item — ${page}</div>`}</div>
+    <div class="body">
+      <div class="field">Field: <b>${esc(it.field_label || it.field)}</b> &nbsp;·&nbsp; ${page}${it.conf != null ? ` &nbsp;·&nbsp; confidence ${Math.round(it.conf * 100)}%` : ""}</div>
+      <div class="row"><input id="val" value="${esc(it.answer ?? it.display_value ?? it.value)}" oninput="live()" autocomplete="off"> ${alts}</div>
+      <div id="live"></div>
+      <div class="why">${esc(it.comment)}</div>
+      <div class="actions"><button class="go" onclick="accept()">Confirm</button><button onclick="skip()">Skip</button>
+        <button onclick="move(-1)">← Previous</button><button onclick="move(1)">Next →</button>
+        <span class="keys"><kbd>Enter</kbd> confirm · <kbd>Esc</kbd> skip · <kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>4</kbd> pick a suggestion · <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> move</span></div>
+    </div></div>`;
+  const v = $("#val"); v.focus({preventScroll: true}); v.select(); live();
+  const c = document.querySelector(".qi.cur"); if (c) c.scrollIntoView({block: "nearest"});
+}
+function live() {
+  const it = (S.queue.items || []).find(i => i.id === cur), box = $("#live");
+  if (!it || !it.sheet) { box.innerHTML = ""; return; }
+  const v = parseFloat($("#val").value.replace(/,/g, ""));
+  if (isNaN(v)) { box.innerHTML = ""; return; }
+  const sh = it.sheet; let sum = 0;
+  for (const k in sh.stacks) sum += (sh.target === k ? v : sh.stacks[k]);
+  const nt = sh.target === "nt" ? v : sh.nt, net = sum - sh.left, d = Math.round((net - nt) * 100) / 100, u = sh.unit === "yd" ? "yd" : "kg";
+  box.innerHTML = `<div class="check ${Math.abs(d) < 0.005 ? "ok" : "bad"}">With this value: stacks ${fmt(sum)} − leftover ${fmt(sh.left)} = ${fmt(net)} vs NT ${fmt(nt)} → ${Math.abs(d) < 0.005 ? "✓ the sheet adds up exactly" : `${d > 0 ? "+" : ""}${d.toFixed(2)} ${u} off`}</div>`;
+}
+function pick(a) { $("#val").value = a; live(); $("#val").focus(); }
+function go(id) { cur = id; render(); }
+function goIdx(n) { const it = S.queue.items[n]; if (it) go(it.id); }
+function showCur() { const it = S.queue.items.find(i => i.id === cur); if (it && it.page) showPage(it.src, it.page); }
+function move(d) { const it = S.queue.items, i = it.findIndex(x => x.id === cur); if (it[i + d]) go(it[i + d].id); }
+async function accept() { const v = $("#val").value.trim(); if (v === "") return;
+  const r = await api("/api/answer", {id: cur, value: v, action: "accept"});
+  if (r.error) { alert(r.error); $("#val").focus(); return; } await load(false); }
+async function skip() { await api("/api/answer", {id: cur, action: "skip"}); const it = S.queue.items, i = it.findIndex(x => x.id === cur);
+  await load(true); const nxt = S.queue.items.slice(i + 1).find(x => x.status === "pending") || S.queue.items.find(x => x.status === "pending"); cur = nxt ? nxt.id : null; render(); }
+async function unskip() { await api("/api/unskip", {}); await load(false); }
+async function refreshQueue() { await api("/api/rebuild-queue", {}); await load(false); }
+async function openIt(w) { const r = await api("/api/open", {what: w}); if (r.error) alert("Not found yet."); }
+function showPage(src, p) { $("#m-img").src = `/page?src=${encodeURIComponent(src)}&p=${p}`; $("#m-page").classList.add("on"); }
+async function finalize() {
+  if (S.queue.items.some(i => i.status === "pending") && !confirm("Some items are still waiting for review. Finalize anyway? (Unreviewed values keep the current reading.)")) return;
+  await api("/api/finalize", {}); $("#m-log").classList.add("on"); $("#log").textContent = "Starting…"; $("#b-fin").disabled = true;
+  polling = setInterval(pollFin, 1000);
+}
+async function pollFin() {
+  const s = await api("/api/state"); S = s;
+  $("#log").textContent = s.finalize.log.join("\n") || "Working…";
+  if (!s.finalize.running) { clearInterval(polling); polling = null; $("#b-fin").disabled = false;
+    $("#log").textContent += s.finalize.ok ? "\n\n✓ Done." : "\n\n✗ Stopped — see the messages above."; load(false); }
+}
+function closeLog() { $("#m-log").classList.remove("on"); }
+let RPOLL = null;
+async function readInbox() {
+  const k = await api("/api/chat/key");
+  if (!k.configured) { alert("Reading scans uses the Claude API. Add your API key first (Ask tab → API key)."); return; }
+  await api("/api/process-inbox", {}); $("#m-log").classList.add("on"); $("#log").textContent = "Starting…";
+  if (!RPOLL) RPOLL = setInterval(pollRead, 1500);
+}
+async function pollRead() {
+  const s = await api("/api/state"); S = s;
+  $("#log").textContent = s.reading.log.join("\n") || "Working…";
+  $("#log").parentElement.scrollTop = 1e9;
+  if (!s.reading.running) { clearInterval(RPOLL); RPOLL = null;
+    $("#log").textContent += s.reading.ok ? "\n\n✓ Done — review the new items." : "\n\n✗ Stopped — see the messages above."; load(false); }
+}
+document.addEventListener("keydown", e => {
+  if ($("#m-page").classList.contains("on")) { if (e.key === "Escape") $("#m-page").classList.remove("on"); return; }
+  if ($("#m-key").classList.contains("on")) { if (e.key === "Escape") $("#m-key").classList.remove("on"); return; }
+  if (TAB !== "review" || !cur) return;
+  if (e.key === "Enter") { e.preventDefault(); accept(); }
+  else if (e.key === "Escape") { e.preventDefault(); skip(); }
+  else if (e.altKey && /^[1-4]$/.test(e.key)) { e.preventDefault(); const b = document.querySelectorAll(".alt")[+e.key - 1]; if (b) b.click(); }
+  else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); move(-1); }
+  else if (e.altKey && e.key === "ArrowRight") { e.preventDefault(); move(1); }
+});
+load(false);
+
+/* ---------------- tabs ---------------- */
+let TAB = "review";
+function tab(t) {
+  TAB = t;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  ["review", "pricing", "ask"].forEach(v => $("#v-" + v).hidden = v !== t);
+  document.querySelectorAll(".rv").forEach(el => el.style.display = t === "review" ? "" : "none");
+  try { localStorage.setItem("tm-tab", t); } catch (e) {}
+  if (t === "pricing") pricingInit();
+  if (t === "ask") askInit();
+}
+const thb = v => v == null ? "—" : Number(v).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = v => v == null ? "—" : (v * 100).toFixed(1) + "%";
+
+/* ---------------- pricing ---------------- */
+let P = null, DECO = "none";
+async function pricingInit() {
+  if (P) return;
+  $("#p-out").innerHTML = `<div class="result muted">Loading history…</div>`;
+  P = await api("/api/pricing/options");
+  if (P.error) { $("#p-out").innerHTML = `<div class="result warnbox">${esc(P.error)}</div>`; P = null; return; }
+  $("#p-garment").innerHTML = P.garments.map(g => `<option>${esc(g)}</option>`).join("");
+  $("#p-sleeve").innerHTML = P.sleeves.map(s => `<option>${esc(s)}</option>`).join("");
+  $("#dl-codes").innerHTML = P.codes.map(c => `<option value="${esc(c)}">`).join("");
+  $("#dl-cust").innerHTML = P.customers.map(c => `<option value="${esc(c)}">`).join("");
+  const b = P.backtest || {};
+  $("#p-bt").innerHTML = `Based on <b>${P.jobs}</b> costed jobs (${esc(P.months)}). Tested on those jobs (each left out in turn): the
+    recommended price was within ±10% of the price actually charged for <b>${pct(b.price_within_10pct)}</b> of jobs and within ±20% for
+    <b>${pct(b.price_within_20pct)}</b> (median error ${pct(b.price_median_abs_err)}). Use it as a starting point, not a quote.`;
+  $("#p-out").innerHTML = `<div class="result"><div class="muted">Fill in the job on the left and press <b>Recommend price</b>.</div></div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#p-deco button"); if (!b) return;
+  e.preventDefault(); DECO = b.dataset.v;
+  document.querySelectorAll("#p-deco button").forEach(x => x.classList.toggle("on", x === b));
+  $("#l-pq").hidden = !(DECO === "print" || DECO === "both");
+  $("#l-eq").hidden = !(DECO === "embroidery" || DECO === "both");
+});
+function jobRows(rows) {
+  return `<table class="t"><tr><th>Month</th><th>PD</th><th>Customer</th><th>Job</th><th class="n">Qty</th><th>Deco</th><th class="n">Cost/pc</th><th class="n">Price/pc</th><th class="n">Margin</th></tr>` +
+    rows.map(j => `<tr><td>${esc(j.month)}</td><td>${esc(j.pd || "")}</td><td>${esc(j.customer || "")}</td><td>${esc(j.job || "")}<div class="muted" style="font-size:11.5px">${esc(j.garment)} · ${esc(j.sleeve)} · ${esc(j.code || "")}</div></td>
+      <td class="n">${Number(j.qty || 0).toLocaleString()}</td><td>${esc(j.decoration)}</td><td class="n">${thb(j.cost)}</td><td class="n"><b>${thb(j.price)}</b></td><td class="n">${pct(j.margin_pct)}</td></tr>`).join("") + `</table>`;
+}
+async function recommend() {
+  const body = {garment: $("#p-garment").value, sleeve: $("#p-sleeve").value, qty: $("#p-qty").value, code: $("#p-code").value.trim(),
+    decoration: DECO, customer: $("#p-cust").value.trim(), print_quote: $("#p-pq").value, emb_quote: $("#p-eq").value};
+  $("#p-out").innerHTML = `<div class="result muted">Working…</div>`;
+  const r = await api("/api/pricing/recommend", body);
+  if (r.error) { $("#p-out").innerHTML = `<div class="result warnbox">${esc(r.error)}</div>`; return; }
+  const qty = Number(body.qty) || 0;
+  $("#p-out").innerHTML = `<div class="result">
+    <div class="big"><div><div class="muted" style="font-size:12.5px">Recommended selling price</div><div class="p">${thb(r.price)} <small>THB / pc</small></div></div>
+      <div class="kv">Range<b>${thb(r.price_range[0])} – ${thb(r.price_range[1])}</b></div>
+      <div class="kv">Est. cost / pc<b>${thb(r.cost)}</b></div>
+      <div class="kv">Target margin<b>${pct(r.margin_pct)}</b></div>
+      <div class="kv">Order value<b>${thb(r.price * qty)}</b></div>
+      <div class="kv">Confidence<b><span class="badge ${r.confidence}">${r.confidence}</span></b></div></div>
+    ${(r.warnings || []).map(w => `<div class="warnbox">${esc(w)}</div>`).join("")}
+    <div><h4>Cost per piece</h4><table class="t"><tr><th>Item</th><th class="n">THB / pc</th><th>Basis</th></tr>
+      ${r.lines.map(l => `<tr><td>${esc(l.item)}</td><td class="n">${thb(l.per_pc)}</td><td class="muted">${esc(l.basis)}</td></tr>`).join("")}
+      <tr class="tot"><td>Total cost</td><td class="n">${thb(r.cost)}</td><td class="muted">Margin ${pct(r.margin_pct)} = weighted median of the comparable jobs below (range ${pct(r.margin_range[0])}–${pct(r.margin_range[1])})</td></tr></table>
+      <div class="muted" style="font-size:12px;margin-top:6px">For reference, the comparable jobs sold at a median of <b>${thb(r.comparable_price)}</b> THB/pc.</div></div>
+    ${r.customer_history && r.customer_history.length ? `<div><h4>${esc(r.inputs.customer)} — past jobs</h4>${jobRows(r.customer_history)}</div>` : ""}
+    ${(r.notes || []).map(n => `<div class="muted">${esc(n)}</div>`).join("")}
+    <div><h4>Most comparable past jobs</h4>${jobRows(r.comparables)}</div></div>`;
+}
+
+/* ---------------- ask ---------------- */
+let SID = null, SINCE = 0, APOLL = null, CHARTS = 0;
+const SUGG = ["Show monthly revenue, cost and margin % for 2026 as a chart", "Which customers bring the most margin? Top 10",
+  "Average price and margin per piece by garment type", "How has the fabric price per kg for TK45 codes changed over time?",
+  "What should we charge for 5,000 printed polo shirts?"];
+async function askInit() {
+  if (!SID) { SID = (await api("/api/chat/new", {})).sid; SINCE = 0; }
+  if (!$("#msgs").children.length) welcome();
+}
+async function welcome() {
+  const k = await api("/api/chat/key");
+  $("#msgs").innerHTML = `<div class="msg bot">Ask me anything about your costing history — prices, margins, customers, fabric use, PO prices,
+    the scanned cutting orders. I query the data, draw charts and can save the numbers as CSV for Excel.
+    ${k.configured ? "" : `<br><br><b>First add a Claude API key</b> (button <i>API key</i> above) — each question is billed to your Anthropic account (typically a few US cents).`}</div>`;
+  $("#a-sugg").innerHTML = SUGG.map(s => `<button onclick="$('#a-in').value=this.textContent;send()">${esc(s)}</button>`).join("");
+}
+function md(t) { try { return DOMPurify.sanitize(marked.parse(t)); } catch (e) { return esc(t).replace(/\n/g, "<br>"); } }
+function addMsg(cls, html) { const d = document.createElement("div"); d.className = "msg " + cls; d.innerHTML = html; $("#msgs").appendChild(d); $("#msgs").scrollTop = 1e9; return d; }
+function drawChart(spec) {
+  const box = addMsg("chart", `<canvas id="ch${++CHARTS}"></canvas>`);
+  if (typeof Chart === "undefined") { box.innerHTML = "Chart library could not load (no internet?)."; return; }
+  const pal = ["#2e5aac", "#e07b39", "#3a9d5d", "#c0392b", "#8e6bbf", "#2aa1b3", "#b5872f", "#7f8c8d"];
+  const horiz = spec.type === "horizontalBar", type = horiz ? "bar" : spec.type, round = ["pie", "doughnut"].includes(type);
+  const ds = (spec.series || []).map((s, i) => ({label: s.name, data: type === "scatter" ? (s.points || []) : (s.values || []),
+    backgroundColor: round ? (spec.labels || []).map((_, j) => pal[j % pal.length]) : pal[i % pal.length] + (type === "line" ? "" : "cc"),
+    borderColor: pal[i % pal.length], borderWidth: type === "line" ? 2 : 1, tension: .25, pointRadius: type === "line" ? 3 : 4}));
+  const f = spec.y_format === "percent" ? v => (v * 100).toLocaleString("en-US", {maximumFractionDigits: 1}) + "%" : spec.y_format === "thb" ? v => Number(v).toLocaleString() : undefined;
+  const axes = round ? {} : {x: {stacked: !!spec.stacked, title: {display: !!spec.x_label, text: spec.x_label}, ticks: horiz && f ? {callback: f} : {}},
+                            y: {stacked: !!spec.stacked, title: {display: !!spec.y_label, text: spec.y_label}, ticks: !horiz && f ? {callback: f} : {}}};
+  new Chart(document.getElementById("ch" + CHARTS), {type, data: {labels: spec.labels, datasets: ds},
+    options: {indexAxis: horiz ? "y" : "x", responsive: true, maintainAspectRatio: false, scales: axes,
+      plugins: {title: {display: true, text: spec.title, font: {size: 14}}, legend: {display: ds.length > 1 || round}}}});
+}
+async function send() {
+  const t = $("#a-in").value.trim(); if (!t) return;
+  $("#a-in").value = ""; $("#a-sugg").innerHTML = "";
+  const r = await api("/api/chat/ask", {sid: SID, text: t});
+  if (r.sid !== SID) { SID = r.sid; SINCE = 0; }
+  if (!r.started) { addMsg("err", "Still working on the previous question…"); return; }
+  $("#a-send").disabled = true;
+  if (!APOLL) APOLL = setInterval(pollChat, 800);
+}
+let THINK = null;
+async function pollChat() {
+  const r = await api(`/api/chat/poll?sid=${SID}&since=${SINCE}`);
+  SINCE = r.next;
+  for (const e of r.events) {
+    if (e.type === "user") { addMsg("user", esc(e.text)); THINK = addMsg("tool", "Thinking…"); }
+    else if (e.type === "text") { if (THINK) { THINK.remove(); THINK = null; } addMsg("bot", md(e.text)); }
+    else if (e.type === "tool") addMsg("tool", `↳ ${esc(e.name)}: ${esc(e.detail || "")}${e.rows != null ? `  (${e.rows} rows)` : ""}`);
+    else if (e.type === "chart") drawChart(e.spec);
+    else if (e.type === "file") addMsg("bot", `Saved <b>${esc(e.path)}</b> (${e.rows} rows). <a href="#" onclick="openIt('analysis');return false">Open the folder</a>`);
+    else if (e.type === "error") { if (THINK) { THINK.remove(); THINK = null; } addMsg("err", esc(e.text)); }
+    else if (e.type === "done") { if (THINK) { THINK.remove(); THINK = null; } $("#a-cost").textContent = `Last answer ≈ $${e.cost_usd.toFixed(3)} · this chat ≈ $${e.session_cost_usd.toFixed(3)}`; }
+  }
+  if (!r.busy && !r.events.some(e => e.type === "user")) { clearInterval(APOLL); APOLL = null; $("#a-send").disabled = false; if (THINK) { THINK.remove(); THINK = null; } }
+}
+async function newChat() { SID = (await api("/api/chat/new", {})).sid; SINCE = 0; $("#msgs").innerHTML = ""; $("#a-cost").textContent = ""; welcome(); }
+async function keyDlg() {
+  const k = await api("/api/chat/key");
+  $("#k-status").textContent = k.configured ? `A key is set (${k.source}${k.hint ? ": " + k.hint : ""}).` : "No key set yet.";
+  $("#k-in").value = ""; $("#m-key").classList.add("on"); $("#k-in").focus();
+}
+async function saveKey(remove) {
+  const k = await api("/api/chat/key", {key: remove ? "" : $("#k-in").value});
+  $("#k-in").value = ""; $("#m-key").classList.remove("on");
+  if (!$("#msgs").children.length || $("#msgs").children.length === 1) welcome();
+}
+try { const t = localStorage.getItem("tm-tab"); if (t && t !== "review") tab(t); } catch (e) {}
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+﻿{
+ "_help": "Where non-stack values sit in each PD's scan (PDF page numbers, 1-based). New transcriptions supply this as PD['page_index'].",
+ "PD69-9/18": {"top_notes": 1},
+ "PD69-8/1": {"top_notes": 3, "job_form": 1, "packing": {"TK45/O7-JST-36": 8, "TK45/DB-JST-36": 16}},
+ "PD69-8/3": {"top_notes": 2, "job_form": 1, "extra_rows": {"YS/W-SST-60": [2, 16, 18]}},
+ "PD69-8/4": {"top_notes": 1, "job_form": 2},
+ "PD69-8/9": {"top_notes": 2, "job_form": 1, "packing": {"TCCT/B-SNT-58": 4},
+              "extra_rows": {"TR180/W-KIM-44": [2, 26, 29], "TCCT/R64-KIM-58": [3], "TCCT/B-SNT-58": [3]}}
+}

@@ -1,0 +1,195 @@
+{
+ "_help": "Written by the review page (and by Claude). One block per PD.",
+ "PD69-8/1": {
+  "inputs": {
+   "customer": "Customer 012"
+  },
+  "inputs_confirmed": [
+   "sales",
+   "Labour",
+   "Heat transfer/print cost",
+   "print_supplier",
+   "price"
+  ],
+  "stacks": {
+   "949/47423": {
+    "9": 25.48,
+    "1": 25.55
+   },
+   "949/47424": {
+    "10": 25.01,
+    "1": 23.77,
+    "4": 26.62,
+    "9": 24.86
+   },
+   "951/47515": {
+    "1": 25.15,
+    "21": 26.05,
+    "23": 26.63
+   },
+   "951/47518": {
+    "6": 27.26
+   },
+   "955/47712": {
+    "19": 24.64
+   },
+   "948/47368": {
+    "7": 24.74,
+    "8": 25.5
+   },
+   "951/47516": {
+    "6": 25.49
+   }
+  },
+  "nt": {
+   "949/47423": 276.15,
+   "949/47424": 252.48
+  },
+  "po_confirmed": true,
+  "weight_confirmed": true,
+  "sizes_none": [
+   "948/47371"
+  ],
+  "cut_no_confirmed": [],
+  "cumulative_confirmed": [],
+  "extra_qty_confirmed": []
+ },
+ "PD69-8/3": {
+  "inputs": {
+   "customer": "Customer 011",
+   "sales": "Sales C / Sales D"
+  },
+  "inputs_confirmed": [
+   "Embroidery cost",
+   "emb_supplier",
+   "Labour",
+   "Button cost",
+   "price"
+  ],
+  "stacks": {
+   "950/47470": {
+    "2": 103,
+    "4": 88
+   }
+  },
+  "nt": {},
+  "po_confirmed": true,
+  "weight_confirmed": false,
+  "sizes_none": [],
+  "cut_no_confirmed": [],
+  "cumulative_confirmed": [],
+  "extra_qty_confirmed": [
+   "YS/W-SST-60"
+  ]
+ },
+ "PD69-8/4": {
+  "inputs": {
+   "customer": "Customer 011",
+   "sales": "Sales C / Sales D"
+  },
+  "inputs_confirmed": [
+   "Labour",
+   "Button cost",
+   "Collar cost",
+   "price",
+   "Embroidery cost",
+   "emb_supplier"
+  ],
+  "stacks": {
+   "951/47507": {
+    "3": 22.3
+   }
+  },
+  "nt": {},
+  "po_confirmed": false,
+  "weight_confirmed": false,
+  "sizes_none": [],
+  "cut_no_confirmed": [],
+  "cumulative_confirmed": [],
+  "extra_qty_confirmed": []
+ },
+ "PD69-8/9": {
+  "inputs": {
+   "customer": "Customer 079"
+  },
+  "inputs_confirmed": [
+   "sales",
+   "emb_supplier",
+   "print_supplier",
+   "Labour",
+   "Button cost",
+   "price",
+   "Embroidery cost",
+   "Heat transfer/print cost"
+  ],
+  "stacks": {},
+  "nt": {},
+  "po_confirmed": true,
+  "weight_confirmed": false,
+  "sizes_none": [],
+  "cut_no_confirmed": [],
+  "cumulative_confirmed": [],
+  "extra_qty_confirmed": [
+   "TCCT/B-SNT-58",
+   "TR180/W-KIM-44",
+   "TCCT/R64-KIM-58"
+  ]
+ },
+ "PD69-9/18": {
+  "inputs": {},
+  "inputs_confirmed": [],
+  "stacks": {
+   "946/47285": {
+    "17": 23.71
+   },
+   "937/46847": {
+    "1": 22.81,
+    "2": 23.31,
+    "3": 22.15,
+    "4": 23.99,
+    "5": 22.58
+   },
+   "946/47291": {
+    "24": 24.49
+   },
+   "956/47758": {
+    "1": 21.02
+   },
+   "946/47282": {
+    "5": 23.72
+   },
+   "946/47283": {
+    "14": 23.62
+   },
+   "946/47287": {
+    "30": 23.77
+   },
+   "955/47744": {
+    "1": 19.16,
+    "2": 20.27,
+    "3": 22.04
+   }
+  },
+  "nt": {
+   "946/47282": 787.49,
+   "946/47283": 770.2,
+   "946/47285": 769.33,
+   "946/47287": 785.85,
+   "937/46847": 779.58,
+   "946/47289": 735.84
+  },
+  "po_confirmed": false,
+  "weight_confirmed": false,
+  "sizes_none": [
+   "956/47753"
+  ],
+  "cut_no_confirmed": [
+   "957/47801",
+   "946/47289"
+  ],
+  "cumulative_confirmed": [
+   "946/47281"
+  ],
+  "extra_qty_confirmed": []
+ }
+}
