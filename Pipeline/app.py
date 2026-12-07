@@ -42,9 +42,9 @@ def read_thread():
     READ["running"] = False
 
 
-def finalize_thread():
+def finalize_thread(token=""):
     try:
-        proc = subprocess.Popen([sys.executable, "-I", os.path.join(config.PIPELINE, "finalize.py")], stdout=subprocess.PIPE,
+        proc = subprocess.Popen([sys.executable, "-I", os.path.join(config.PIPELINE, "finalize.py"), token], stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=os.environ.copy())
         for line in proc.stdout:
             FIN["log"].append(line.rstrip())
@@ -154,6 +154,11 @@ class H(BaseHTTPRequestHandler):
         qs = urllib.parse.parse_qs(u.query)
         if u.path in ("/", "/index.html"):
             return self._file(os.path.join(UI, "index.html"))
+        if u.path == "/impact":
+            return self._file(os.path.join(UI, "impact.html"))
+        if u.path == "/api/evaluation":
+            import evaluation
+            return self._send(200, evaluation.evaluate())
         if u.path == "/api/state":
             return self._send(200, state())
         if u.path.startswith("/review/"):
@@ -180,6 +185,8 @@ class H(BaseHTTPRequestHandler):
     def _post(self, path, body):
         if path == "/api/answer":
             with LOCK:
+                if FIN["running"]:
+                    return self._send(409, {"error": "Export in progress. Try again when it finishes."})
                 try:
                     it = answers.apply({"id": body.get("id")}, body.get("value"), body.get("action", "accept"))
                 except answers.AnswerError as e:
@@ -187,6 +194,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "item": it})
         if path == "/api/unskip":
             with LOCK:
+                if FIN["running"]:
+                    return self._send(409, {"error": "Export in progress."})
                 q = queue()
                 for i in q["items"]:
                     if i["status"] == "skipped":
@@ -197,10 +206,22 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/process-inbox":
             return self._send(200, {"ok": True, "started": _start(READ, read_thread)})
         if path == "/api/finalize":
-            return self._send(200, {"ok": True, "started": _start(FIN, finalize_thread)})
+            import export_check
+            with LOCK:
+                if READ["running"] or FIN["running"]:
+                    return self._send(409, {"error": "A job is already running."})
+                check = export_check.preflight()
+                token = body.get("ack", "")
+                error = export_check.problem(check, token)
+                if error:
+                    return self._send(409, dict(check, error=error))
+                started = _start(FIN, lambda: finalize_thread(token if check["notes"] else ""))
+                return self._send(200 if started else 409, {"ok": started, "started": started})
         if path == "/api/rebuild-queue":
             import review_queue
             with LOCK:
+                if FIN["running"]:
+                    return self._send(409, {"error": "Export in progress."})
                 q = review_queue.build()
             return self._send(200, {"ok": True, "items": len(q["items"])})
         if path == "/api/pricing/recommend":
@@ -210,7 +231,16 @@ class H(BaseHTTPRequestHandler):
                     return float(body.get(k)) if body.get(k) not in (None, "") else None
                 except (TypeError, ValueError):
                     return None
-            r = pricing.recommend(code=(body.get("code") or "").strip() or None, qty=num("qty") or 1000,
+            import math
+            qty = num("qty")
+            if qty is None or not math.isfinite(qty) or qty <= 0 or not qty.is_integer():
+                return self._send(400, {"error": "Enter a positive whole number of pieces."})
+            for field in ("print_quote", "emb_quote"):
+                if body.get(field) not in (None, ""):
+                    amount = num(field)
+                    if amount is None or not math.isfinite(amount) or amount < 0:
+                        return self._send(400, {"error": "Enter a nonnegative supplier quote."})
+            r = pricing.recommend(code=(body.get("code") or "").strip() or None, qty=qty,
                                   garment=body.get("garment"), sleeve=body.get("sleeve") or "Short",
                                   decoration=body.get("decoration") or "none", customer=body.get("customer") or None,
                                   print_quote=num("print_quote"), emb_quote=num("emb_quote"))

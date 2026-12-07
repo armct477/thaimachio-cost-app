@@ -1,0 +1,4 @@
+order_id,method,fields,correct_first,correct_final,missed_critical,human_minutes,elapsed_minutes,api_thb,true_cogs,final_cogs
+P01,manual,,,,,,,,,
+P01,vision,,,,,,,,,
+P01,agent,,,,,,,,,

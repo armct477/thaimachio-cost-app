@@ -1,6 +1,6 @@
 """Build the review queue (Review/queue.json + Review/snips/*.png) from the current data and Settings/.
 
-Auto-accept: stack readings on a cutting order that reconciles (stacks − leftover = NT) are trusted and not queued.
+Very uncertain readings always require review, even when totals reconcile.
 Queued: stack readings and NT on sheets that do not reconcile, typed values from the forms, fabric POs,
 extra-material quantities, and inferred items (covered cutting-order numbers, missing sizes, inferred cumulatives)."""
 import sys, io, os, re, json, datetime
@@ -43,6 +43,9 @@ def build():
     policy = config.load_settings("policy")
     tol = policy.get("reconcile_tolerance_kg", 0.005)
     auto = (policy.get("auto_accept") or {}).get("enabled", True)
+    floor = float((policy.get("auto_accept") or {}).get("minimum_confidence", 0.85))
+    if not 0 <= floor <= 0.97:
+        raise ValueError("minimum_confidence must be between 0 and 0.97")
     old = {}
     if os.path.exists(config.QUEUE_FILE):
         old = {i["id"]: i for i in json.load(io.open(config.QUEUE_FILE, encoding="utf-8-sig")).get("items", [])}
@@ -68,16 +71,17 @@ def build():
                 conf, note = pg["stack_conf"][st]
                 if conf >= 0.97:
                     continue
-                if ok and auto:
+                if ok and auto and conf >= floor:
                     trusted += 1
                     continue
                 pending.append(st)
                 fix = round(w + (pg["nt"] + (pg.get("left") or 0) - sum(st_map.values())), 2)
                 items.append(dict(base, id=f"{P}|{cno}|{code}|stack|{st}", kind="stack", stack=st, field=f"Stack {st} weight",
-                                  value=w, conf=conf, comment=note or f"Sheet does not reconcile ({diff:+.2f})",
+                                  value=w, conf=conf, comment=note or ("Low confidence despite matching totals" if ok else f"Sheet does not reconcile ({diff:+.2f})"),
                                   alternatives=_alts(w, note, [fix]), reconcile_value=fix, sheet=dict(ctx, target=str(st))))
-            nt_resolved = (pg.get("nt_conf") or 1) >= 1.0 and not pending
-            if (not ok and not nt_resolved) or (pg.get("nt_conf") or 1) < 0.97 and not (ok and auto):
+            nt_conf = pg["nt_conf"] if pg.get("nt_conf") is not None else 0.95
+            nt_resolved = nt_conf >= 1.0 and not pending
+            if (not ok and not nt_resolved) or nt_conf < 0.97 and not (ok and auto and nt_conf >= floor):
                 items.append(dict(base, id=f"{P}|{cno}|{code}|nt", kind="nt", field="NT (net weight total)", value=pg["nt"],
                                   conf=pg.get("nt_conf"), comment=(pg.get("notes") or "")[:240],
                                   alternatives=_alts(pg["nt"], "", [round(sum(st_map.values()) - (pg.get("left") or 0), 2)]),
@@ -124,6 +128,8 @@ def build():
         except Exception as e:
             it["snip"], it["snip_error"] = None, str(e)
         prev = old.get(it["id"])
+        if prev and (prev.get("value") != it["value"] or prev.get("src") != it["src"] or prev.get("sheet") != it.get("sheet")):
+            prev = None
         it["status"] = prev["status"] if prev and prev.get("status") in ("skipped", "done") else "pending"
         if prev and prev.get("status") == "done" and "answer" in prev:
             it["answer"] = prev["answer"]
@@ -141,8 +147,9 @@ def build():
             it["answer"] = english.tr(it["answer"])
     q = {"built": datetime.datetime.now().isoformat(timespec="seconds"), "items": items,
          "trusted_not_reviewed": trusted, "sheets": sheets, "sheets_reconciled": sheets_ok}
-    with io.open(config.QUEUE_FILE, "w", encoding="utf-8") as fh:
+    with io.open(config.QUEUE_FILE + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(q, fh, ensure_ascii=False, indent=1, default=str)
+    os.replace(config.QUEUE_FILE + ".tmp", config.QUEUE_FILE)
     return q
 
 
