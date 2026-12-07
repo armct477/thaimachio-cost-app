@@ -150,7 +150,7 @@ def parse_po():
 def thai_strings():
     """All Thai strings history would store (for building the dictionary)."""
     s = set()
-    for j in parse_cost69f():
+    for j in (parse_cost69f() if os.path.exists(COST69F) else []):      # shared repo: Cost69F.xlsx is not included
         for k in ("customer", "sales", "job_name", "fabric_supplier", "fabric_type", "decorator", "fabric_po", "work_order"):
             if english.has_thai(j.get(k)):
                 s.add(english._norm(j[k]))

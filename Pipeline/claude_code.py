@@ -33,6 +33,7 @@ def _env():
     for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):
         env.pop(k, None)
     env["PYTHONIOENCODING"] = "utf-8"
+    env["MCP_CONNECTION_NONBLOCKING"] = "0"   # newer Claude Code connects --mcp-config servers in the background; wait for them
     return env
 
 
