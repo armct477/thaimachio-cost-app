@@ -1,41 +1,48 @@
 # Thai Machio | From paper to profit
 
-A local costing assistant for a garment factory. The operator checks uncertain handwriting before producing cost sheets. The owner can compare quotes with past orders and ask questions about costs. All quotes require a human decision.
-
-## Run
-
-Use Python 3.11+ in a fresh environment. From the project folder run:
-
-```sh
-python -m pip install -r requirements.txt
-python Pipeline/app.py
-```
-
-Open http://127.0.0.1:8765. Review and Impact can be explored without sending documents. For AI features configure **Ask → AI settings** with your own authorized account. Finalize requires Windows and desktop Excel. Use a fresh folder with DEMO_MODE present. The included business records are shared with the company's permission; customer, staff and supplier names are pseudonyms. Never commit real names or scans (the privacy check blocks them). Scans and questions can go to an external model. Use only authorized or synthetic inputs. See [original setup and privacy notes](OPERATIONS.md).
+**For the factory's data scientist or ML engineer** who will run, maintain and extend this tool. It turns scanned,
+handwritten cutting orders into audited Excel cost sheets with a Claude agent and a human reviewer, and supports pricing
+and analysis from 382 past jobs. Managers: see the deck in `docs/`.
 
 ## Architecture
-
 ```
-Inbox/*.pdf ──► reader.py (Claude agent: view_region · check_sheet · lookup_code · lookup_po · submit_transcription)
-                        │
-                        ▼
-               Pipeline/pdin/pd_<scan>.py ──► pdmodel.py ──► review_queue.py ──► Review tab (operator resolves exceptions)
-                                                  │                                   │ answers.py → confirmations = few-shot examples
-                                                  ▼
-             finalize.py: build_multi.py → Excel lookup → audit_multi.py → PDF export ──► Output/ workbook + cost sheets
-                                                  │
-                                          history.py → Data/history.db ──► pricing.py (Pricing) · chat.py (Ask agent) · evaluation.py (Impact)
+Inbox/*.pdf → reader.py (Claude agent; tools: view_region · check_sheet · lookup_code · lookup_po · submit_transcription)
+   → Pipeline/pdin/pd_<scan>.py → pdmodel.py → review_queue.py → Review tab (person resolves flagged readings)
+   → finalize.py: build_multi.py → Excel price lookups → audit_multi.py (518 checks) → Output/ workbook + PDF cost sheets
+history.py → Data/history.db (SQLite) → pricing.py (Pricing tab) · chat.py (Ask agent) · evaluation.py (Impact tab)
 ```
+- **Agent loop:** Claude sees page images, zooms into handwriting, and must pass `check_sheet` (stack weights − leftover
+  = net weight; pieces = plies × mark) before `submit_transcription` validates and saves. Readings below 0.85 confidence,
+  or on sheets that don't reconcile, go to a person; every confirmed answer becomes a few-shot example.
+- **Backends:** Claude API key, or the user's own Claude Code login (`claude_code.py` + `mcp_tools.py`, built-in tools
+  off). Both use the same tools.
+- **Server:** `Pipeline/app.py`, standard library only, localhost-only, JSON POSTs, read-only SQL for the Ask agent.
 
-## Workflow
+## Setup
+```sh
+python -m pip install -r requirements.txt     # Python 3.11+
+python Pipeline/app.py                        # → http://127.0.0.1:8765
+git config core.hooksPath .githooks           # privacy guard before committing
+```
+Review, Pricing and Impact run without AI. For *Read new scans* and *Ask*, open **Ask → AI settings**. Finalize needs
+Windows with desktop Excel. `DEMO_MODE` routes everything the app writes to git-ignored `Demo/`.
 
-- **Review** · Place approved PDFs in Inbox. Claude inspects crops, looks up material and PO codes, checks totals and proposes a transcription. The operator resolves exceptions. Confirmations feed later examples. Weight readings below 0.85 require review even when sums match. This heuristic is adjustable via auto_accept.minimum_confidence in policy.json.
-- **Finalize** · Rebuild the queue, resolve pending and skipped fields, then inspect any remaining weight and piece discrepancies against the originals. Acknowledgment applies to one snapshot. Python and Excel compute the workbook. A separate audit compares it to the transcription before PDF export.
-- **Pricing and Ask** · SQLite supports comparable-job estimates and read-only analysis. Inspect match strength, supplier quotes and the 10% fabric-cost stress scenario before approving a price.
-- **Impact** · Compare monthly price errors. Enter measured times and operating costs to estimate the value of freed staff time.
+## Usage
+- **Review:** put PDFs in `Inbox/`, press *Read new scans*, resolve the queue, then **Finalize** (it holds export until
+  the queue is empty and sheet differences are acknowledged).
+- **Pricing:** comparable-job quote with cost breakdown, match strength and a 10% fabric-cost stress test.
+- **Ask:** questions → SQL, charts, CSV in `Output/Analysis/`.
+- **Impact:** forward pricing test and a time-savings calculator.
 
-## Evidence and limits
+## Evaluation (reproduce: `python Pipeline/evaluation.py`, tests: `python Pipeline/test_project2.py`)
+- **Pricing, forward test on 319 orders** (each priced only from earlier months): model median error **17.3%** vs
+  **27.1%** for the garment median; the 12-most-similar-jobs price scored **15.6%**, a statistical tie (gap −1.7 pp,
+  95% CI −4.8 to +2.2). The model quotes low on **64%** of orders and P90 error is **54%**, so a person approves every quote.
+- **Transcription:** 31/35 sheets reconcile; 91% of 77 *reviewed* values were right first time (selected subset, not
+  unseen scans). Arithmetic checks show consistency, not correct handwriting: two misreadings can cancel out.
 
-Run `python Pipeline/evaluation.py` and `python Pipeline/test_project2.py`. With the bundled snapshot, January seeded 63 orders. Across 319 later orders, median absolute price error was **17.3%** versus **27.1%** for the garment median. **42.6%** missed by over 20%. Unit cost error was **14.3%** at the median. Only prior months supplied comparables and material prices. The live tool can use current purchase orders. Recorded prices do not establish optimal pricing. The V2 metrics (`Evidence/benchmark_v2.json`) add a stronger baseline: the weighted median price of the 12 most similar earlier jobs scored **15.6%**, statistically tied with the model (paired gap −1.7 pp, 95% CI −4.8 to +2.2). The model quoted below the recorded price on **64%** of orders and its P90 error was **54%**, so the owner approves every quote.
-
-Start in parallel with Excel. Offline demo: open `docs/Project2_Demo_V2.html` in Chrome. Use [the pilot protocol](PILOT.md) to measure transcription quality, exceptions and operator time before expanding use. Workbook checks alone cannot establish handwriting accuracy.
+## Data, privacy and next steps
+Business records are shared with the company's permission; customer, staff and supplier names are pseudonyms, and scans
+are excluded. Scans and questions sent to Claude leave the machine, so use only authorized inputs. Next: run the
+[pilot protocol](PILOT.md) beside Excel; operations notes are in [OPERATIONS.md](OPERATIONS.md). Offline demo:
+`docs/Project2_Demo_V2.html`.
