@@ -20,6 +20,14 @@ def run(cmd, timeout=900):
 
 
 def main():
+    import export_check
+    check = export_check.preflight()
+    problem = export_check.problem(check, sys.argv[1] if len(sys.argv) > 1 else "")
+    if problem:
+        log("EXPORT HELD: " + problem)
+        return 1
+    if check["notes"]:
+        log(f"Operator acknowledged {len(check['notes'])} source differences for this export.")
     ts = datetime.datetime.now().strftime("%Y-%m-%d %H%M")
     new = os.path.join(config.WORK, f"build {ts}.xlsx")
     side = os.path.join(config.WORK, "sidecar.json")

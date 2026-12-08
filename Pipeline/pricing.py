@@ -120,7 +120,7 @@ def fabric_price(code):
     return None, "no price found for this code"
 
 
-def similarity(j, q):
+def similarity(j, q, months=None):
     s = 0.0
     s += 3.0 if j["garment_type"] == q["garment"] else 0
     s += 1.5 if j["sleeve"] == q["sleeve"] else 0
@@ -132,20 +132,22 @@ def similarity(j, q):
         s += 2.5 if (j["customer"] or "").lower() == q["customer"].lower() else 0
     if j["order_qty"] and q.get("qty"):
         s -= 0.8 * abs(math.log(j["order_qty"] / q["qty"]))
-    months = sorted({x["month"] for x in jobs()})
+    if months is None:
+        months = sorted({x["month"] for x in jobs()})
     s += 0.5 * (months.index(j["month"]) / max(1, len(months) - 1)) if j["month"] in months else 0
     return s
 
 
 def recommend(code=None, qty=1000, garment=None, sleeve="Short", decoration="none", customer=None, deco_quote=None,
-              print_quote=None, emb_quote=None, exclude_job=None, fabric_price_override=None, k=12):
+              print_quote=None, emb_quote=None, exclude_job=None, fabric_price_override=None, k=12, prior_jobs=None):
     qty = float(qty or 1000)
     q = {"code": code, "qty": qty, "garment": garment, "sleeve": sleeve, "decoration": decoration or "none",
          "customer": (customer or "").strip() or None}
-    pool = [j for j in jobs() if j["job_id"] != exclude_job]
+    pool = [j for j in (jobs() if prior_jobs is None else prior_jobs) if j["job_id"] != exclude_job]
     if not pool:
         return {"error": "No history yet — Data/history.db has no jobs."}
-    scored = sorted(((similarity(j, q), j) for j in pool), key=lambda x: -x[0])
+    months = sorted({x["month"] for x in pool})
+    scored = sorted(((similarity(j, q, months), j) for j in pool), key=lambda x: -x[0])
     comps = scored[:k]
     w = lambda s: max(0.05, math.exp((s - comps[0][0]) / 2))          # best match weight 1, decays with score gap
     same_g = [(s, j) for s, j in scored if j["garment_type"] == garment] or scored
@@ -167,12 +169,19 @@ def recommend(code=None, qty=1000, garment=None, sleeve="Short", decoration="non
                 break
     if fabric_price_override is not None:
         price_kg, psrc = fabric_price_override, "price given"
+    elif prior_jobs is not None:
+        # No current inventory, future purchase orders or held-out job prices.
+        prior = [j for j in pool if code and norm_code(j["main_code"]) == c
+                 and (j["body_fabric_price"] or 0) > 0 and j["body_fabric_unit"] != "yd"]
+        latest = max((j["month"] for j in prior), default=None)
+        price_kg = statistics.median([j["body_fabric_price"] for j in prior if j["month"] == latest]) if prior else None
+        psrc = "last earlier month with this fabric"
     elif code:
         price_kg, psrc = fabric_price(code)
     else:
         price_kg, psrc = None, "no fabric code given"
     lines = []
-    yard = bool(code) and any(norm_code(j["main_code"]) == c and j["body_fabric_unit"] == "yd" for j in jobs())
+    yard = bool(code) and any(norm_code(j["main_code"]) == c and j["body_fabric_unit"] == "yd" for j in pool)
     if yard:                                   # priced per yard: kg per piece × price per yard would be meaningless
         warn.append(f"{code} is bought by the yard — fabric cost uses comparable jobs instead of kg × price.")
     if kg and price_kg and not yard:
@@ -241,7 +250,7 @@ def recommend(code=None, qty=1000, garment=None, sleeve="Short", decoration="non
                         "margin_pct": j["margin_pct"], "similarity": round(s, 2)}
     return {"inputs": q, "lines": lines, "cost": cost, "margin_pct": m, "margin_range": [lo, hi], "price": price,
             "price_range": rng, "comparable_price": comp_price, "confidence": conf, "comparables": [fmt(j, s) for s, j in comps[:8]],
-            "customer_history": [fmt(j, similarity(j, q)) for j in cust_jobs[-8:]], "notes": notes, "warnings": warn,
+            "customer_history": [fmt(j, similarity(j, q, months)) for j in cust_jobs[-8:]], "notes": notes, "warnings": warn,
             "fabric_price": price_kg, "fabric_price_source": psrc}
 
 
@@ -250,7 +259,7 @@ def backtest(force=False):
     built = _rows("SELECT value FROM meta WHERE key='built'")[0]["value"]
     if not force and os.path.exists(BACKTEST_FILE):
         b = json.load(io.open(BACKTEST_FILE, encoding="utf-8"))
-        if b.get("built") == built:
+        if b.get("built") == built and b.get("version") == 2:
             return b
     cost_err, price_err, rows = [], [], []
     for j in jobs():
@@ -267,7 +276,7 @@ def backtest(force=False):
         rows.append({"job_id": j["job_id"], "pd": j["pd"], "garment": j["garment_type"], "actual_price": j["price"],
                      "predicted_price": r["price"], "actual_cost": j["total_cost"], "predicted_cost": round(r["cost"], 2)})
     share = lambda errs, t: round(sum(1 for e in errs if e <= t) / len(errs), 3) if errs else None
-    b = {"built": built, "jobs": len(price_err),
+    b = {"version": 2, "built": built, "jobs": len(price_err),
          "cost_median_abs_err": round(statistics.median(cost_err), 4) if cost_err else None,
          "price_median_abs_err": round(statistics.median(price_err), 4) if price_err else None,
          "price_within_10pct": share(price_err, 0.10), "price_within_20pct": share(price_err, 0.20),

@@ -113,7 +113,7 @@
 <body>
 <header>
   <h1>Thaimachio Cost</h1>
-  <nav class="tabs"><button data-tab="review" class="on" onclick="tab('review')">Review</button><button data-tab="pricing" onclick="tab('pricing')">Pricing</button><button data-tab="ask" onclick="tab('ask')">Ask</button></nav>
+  <nav class="tabs"><button data-tab="review" class="on" onclick="tab('review')">Review</button><button data-tab="pricing" onclick="tab('pricing')">Pricing</button><button data-tab="ask" onclick="tab('ask')">Ask</button><button data-tab="impact" onclick="tab('impact')">Impact</button></nav>
   <span class="chip rv" id="c-wait"></span>
   <span class="chip rv" id="c-trust"></span>
   <span class="chip rv" id="c-acc"></span>
@@ -125,6 +125,7 @@
   <button class="primary rv" id="b-fin" onclick="finalize()">Finalize</button>
 </header>
 <div class="banner" id="testbanner" style="display:none">Test mode — answers go to a test copy of Settings and Labels, not your real data.</div>
+<iframe class="view" title="Evaluation and business impact" style="display:block;width:100%;height:calc(100dvh - 58px);border:0" id="v-impact" hidden></iframe>
 <div id="v-pricing" class="view pane" hidden>
   <div class="pgrid">
     <div class="card"><div class="form">
@@ -202,7 +203,7 @@ function render() {
   const waiting = items.filter(i => i.status !== "done").length;
   $("#c-wait").innerHTML = `<b>${waiting}</b> to review`;
   $("#c-trust").innerHTML = `<b>${S.queue.trusted_not_reviewed || 0}</b> trusted · ${S.queue.sheets_reconciled || 0}/${S.queue.sheets || 0} sheets add up`;
-  $("#c-acc").innerHTML = S.labels && S.labels.accuracy != null ? `First reading <b>${Math.round(S.labels.accuracy * 100)}%</b> right · ${S.labels.labels} labels` : "No labels yet";
+  $("#c-acc").innerHTML = S.labels && S.labels.accuracy != null ? `Reviewed labels <b>${Math.round(S.labels.accuracy * 100)}%</b> right · ${S.labels.labels} labels` : "No labels yet";
   $("#c-wb").textContent = S.workbook.updated ? `Workbook updated ${S.workbook.updated}` : "No workbook yet";
   $("#testbanner").style.display = S.test_mode ? "block" : "none";
   const fresh = S.inbox.filter(f => !f.transcribed && !f.held).length;
@@ -218,9 +219,9 @@ function render() {
     || `<div class="why" style="padding:0 14px">Nothing to review.</div>`;
   const it = items.find(i => i.id === cur);
   if (!it) {
-    $("#main").innerHTML = `<div class="empty"><h2>All reviewed ✓</h2>
-      <p>${S.queue.trusted_not_reviewed || 0} readings were trusted automatically because their sheets add up.</p>
-      <p>Press <b>Finalize</b> to rebuild the workbook, export the cost sheets and file the scans.</p>
+    $("#main").innerHTML = `<div class="empty"><h2>${waiting ? "Review incomplete" : "Review queue clear"}</h2>
+      <p>${S.queue.trusted_not_reviewed || 0} flagged readings passed the confidence and weight checks. Totals alone cannot verify transcription accuracy.</p>
+      <p>${waiting ? "Resolve skipped fields before export." : "Finalize checks source differences before exporting Excel and PDF files."}</p>
       ${items.some(i => i.status === "skipped") ? `<p><button onclick="unskip()">Bring back skipped items</button></p>` : ""}</div>`;
     return;
   }
@@ -268,9 +269,17 @@ async function unskip() { await api("/api/unskip", {}); await load(false); }
 async function refreshQueue() { await api("/api/rebuild-queue", {}); await load(false); }
 async function openIt(w) { const r = await api("/api/open", {what: w}); if (r.error) alert("Not found yet."); }
 function showPage(src, p) { $("#m-img").src = `/page?src=${encodeURIComponent(src)}&p=${p}`; $("#m-page").classList.add("on"); }
-async function finalize() {
-  if (S.queue.items.some(i => i.status === "pending") && !confirm("Some items are still waiting for review. Finalize anyway? (Unreviewed values keep the current reading.)")) return;
-  await api("/api/finalize", {}); $("#m-log").classList.add("on"); $("#log").textContent = "Starting…"; $("#b-fin").disabled = true;
+async function finalize(ack = "") {
+  const result = await api("/api/finalize", {ack});
+  if (!result.started) {
+    await load(false);
+    if (result.notes?.length && !result.pending && !ack) {
+      const msg = result.notes.join("\n") + "\n\nCheck these differences against the paper records. Export with these exceptions?";
+      if (confirm(msg)) return finalize(result.token);
+    } else alert(result.error || "Another job is running.");
+    return;
+  }
+  $("#m-log").classList.add("on"); $("#log").textContent = "Starting…"; $("#b-fin").disabled = true;
   polling = setInterval(pollFin, 1000);
 }
 async function pollFin() {
@@ -311,9 +320,10 @@ let TAB = "review";
 function tab(t) {
   TAB = t;
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
-  ["review", "pricing", "ask"].forEach(v => $("#v-" + v).hidden = v !== t);
+  ["review", "pricing", "ask", "impact"].forEach(v => $("#v-" + v).hidden = v !== t);
   document.querySelectorAll(".rv").forEach(el => el.style.display = t === "review" ? "" : "none");
   try { localStorage.setItem("tm-tab", t); } catch (e) {}
+  if (t === "impact" && !$("#v-impact").src) $("#v-impact").src = "/impact";
   if (t === "pricing") pricingInit();
   if (t === "ask") askInit();
 }
@@ -332,9 +342,9 @@ async function pricingInit() {
   $("#dl-codes").innerHTML = P.codes.map(c => `<option value="${esc(c)}">`).join("");
   $("#dl-cust").innerHTML = P.customers.map(c => `<option value="${esc(c)}">`).join("");
   const b = P.backtest || {};
-  $("#p-bt").innerHTML = `Based on <b>${P.jobs}</b> costed jobs (${esc(P.months)}). Tested on those jobs (each left out in turn): the
+  $("#p-bt").innerHTML = `Based on <b>${P.jobs}</b> costed jobs (${esc(P.months)}). Retrospective comparison using each job’s recorded fabric price when available. The
     recommended price was within ±10% of the price actually charged for <b>${pct(b.price_within_10pct)}</b> of jobs and within ±20% for
-    <b>${pct(b.price_within_20pct)}</b> (median error ${pct(b.price_median_abs_err)}). Use it as a starting point, not a quote.`;
+    <b>${pct(b.price_within_20pct)}</b> (median error ${pct(b.price_median_abs_err)}). See Impact for the earlier-months-only benchmark. Confirm costs before quoting.`;
   $("#p-out").innerHTML = `<div class="result"><div class="muted">Fill in the job on the left and press <b>Recommend price</b>.</div></div>`;
 }
 document.addEventListener("click", e => {
@@ -356,13 +366,19 @@ async function recommend() {
   const r = await api("/api/pricing/recommend", body);
   if (r.error) { $("#p-out").innerHTML = `<div class="result warnbox">${esc(r.error)}</div>`; return; }
   const qty = Number(body.qty) || 0;
+  const fabric = r.lines.find(l => l.item === "Fabric")?.per_pc || 0;
+  const stressCost = r.cost + .10 * fabric;
+  const stressMargin = r.price > 0 ? 1 - stressCost / r.price : null;
+  const protectedPrice = Math.ceil(2 * stressCost / (1 - r.margin_pct)) / 2;
   $("#p-out").innerHTML = `<div class="result">
     <div class="big"><div><div class="muted" style="font-size:12.5px">Recommended selling price</div><div class="p">${thb(r.price)} <small>THB / pc</small></div></div>
       <div class="kv">Range<b>${thb(r.price_range[0])} – ${thb(r.price_range[1])}</b></div>
       <div class="kv">Est. cost / pc<b>${thb(r.cost)}</b></div>
       <div class="kv">Target margin<b>${pct(r.margin_pct)}</b></div>
       <div class="kv">Order value<b>${thb(r.price * qty)}</b></div>
-      <div class="kv">Confidence<b><span class="badge ${r.confidence}">${r.confidence}</span></b></div></div>
+      <div class="kv">Match strength<b><span class="badge ${r.confidence}">${r.confidence}</span></b></div></div>
+    ${r.confidence === "low" ? '<div class="warnbox">Few similar orders. Verify supplier costs and labor before quoting.</div>' : ""}
+    ${fabric > 0 && r.price > 0 ? `<div class="check ${stressMargin < 0 ? 'bad' : ''}"><b>What if fabric costs rise 10%?</b> At this price, gross margin moves from ${pct(1-r.cost/r.price)} to ${pct(stressMargin)}. To keep the target margin, quote at least <b>${thb(protectedPrice)} THB / pc</b>. Other costs held fixed.</div>` : ""}
     ${(r.warnings || []).map(w => `<div class="warnbox">${esc(w)}</div>`).join("")}
     <div><h4>Cost per piece</h4><table class="t"><tr><th>Item</th><th class="n">THB / pc</th><th>Basis</th></tr>
       ${r.lines.map(l => `<tr><td>${esc(l.item)}</td><td class="n">${thb(l.per_pc)}</td><td class="muted">${esc(l.basis)}</td></tr>`).join("")}

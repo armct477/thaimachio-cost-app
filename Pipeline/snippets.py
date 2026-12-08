@@ -4,7 +4,6 @@ Stack rows are located by detecting the ruled lines of the stack table on each p
 other items use fixed regions of the standard Thai Machio forms."""
 import os, functools
 import numpy as np
-import pymupdf
 from PIL import Image
 
 import config
@@ -13,6 +12,7 @@ DPI = 130
 
 @functools.lru_cache(maxsize=64)
 def page_image(pdf, page):            # page is 1-based
+    import pymupdf
     doc = pymupdf.open(config.find_scan(pdf))
     pix = doc[page - 1].get_pixmap(dpi=DPI)
     return Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
@@ -184,7 +184,10 @@ def page_hints(pd, transcription_hints=None):
     Order of precedence: page_hints.json (hand-made) > transcription_hints > page_index in the pd_*.py file."""
     import json, io as _io
     path = os.path.join(config.TRANSCRIPTS, "page_hints.json")
-    hints = json.load(_io.open(path, encoding="utf-8-sig")) if os.path.exists(path) else {}
+    hints = {}
+    if os.path.exists(path):
+        with _io.open(path, encoding="utf-8-sig") as fh:
+            hints = json.load(fh)
     h = dict(_transcribed_page_index().get(pd) or {})
     h.update(transcription_hints or {})
     h.update(hints.get(pd) or {})

@@ -169,7 +169,7 @@ def _from_agent(raw):
         q.setdefault("extra", {})
         q.setdefault("sizes", [(None, None, "No size written on sheet")])
         q["work_order"] = pg.get("work_order") or job.get("work_order")
-        q["nt_conf"] = pg.get("nt_conf") or 0.95
+        q["nt_conf"] = pg["nt_conf"] if pg.get("nt_conf") is not None else 0.95
         q["default_conf"] = 0.97 if abs(recon(q)) < 0.005 else 0.90
         q["stack_conf"] = {int(k): v for k, v in (pg.get("stack_conf") or {}).items()}
         q["blank_notes"] = {}
