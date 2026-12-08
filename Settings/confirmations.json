@@ -6,8 +6,8 @@
   },
   "inputs_confirmed": [
    "sales",
-   "Labour",
-   "Heat transfer/print cost",
+   "ค่าแรง",
+   "ต้นทุนรีด/พิมพ์",
    "print_supplier",
    "price"
   ],
@@ -60,10 +60,10 @@
    "sales": "Sales C / Sales D"
   },
   "inputs_confirmed": [
-   "Embroidery cost",
+   "ต้นทุนปัก",
    "emb_supplier",
-   "Labour",
-   "Button cost",
+   "ค่าแรง",
+   "ต้นทุนกระดุม",
    "price"
   ],
   "stacks": {
@@ -88,11 +88,11 @@
    "sales": "Sales C / Sales D"
   },
   "inputs_confirmed": [
-   "Labour",
-   "Button cost",
-   "Collar cost",
+   "ค่าแรง",
+   "ต้นทุนกระดุม",
+   "ต้นทุนปก",
    "price",
-   "Embroidery cost",
+   "ต้นทุนปัก",
    "emb_supplier"
   ],
   "stacks": {
@@ -116,11 +116,11 @@
    "sales",
    "emb_supplier",
    "print_supplier",
-   "Labour",
-   "Button cost",
+   "ค่าแรง",
+   "ต้นทุนกระดุม",
    "price",
-   "Embroidery cost",
-   "Heat transfer/print cost"
+   "ต้นทุนปัก",
+   "ต้นทุนรีด/พิมพ์"
   ],
   "stacks": {},
   "nt": {},

@@ -11,7 +11,7 @@ python -m pip install -r requirements.txt
 python Pipeline/app.py
 ```
 
-Open http://127.0.0.1:8765. Review and Impact can be explored without sending documents. For AI features configure **Ask → AI settings** with your own authorized account. Finalize requires Windows and desktop Excel. Use a fresh folder with DEMO_MODE present. Never publish the included business records, even where names are masked. Scans and questions can go to an external model. Use only authorized or synthetic inputs. See [original setup and privacy notes](OPERATIONS.md).
+Open http://127.0.0.1:8765. Review and Impact can be explored without sending documents. For AI features configure **Ask → AI settings** with your own authorized account. Finalize requires Windows and desktop Excel. Use a fresh folder with DEMO_MODE present. The included business records are shared with the company's permission; customer, staff and supplier names are pseudonyms. Never commit real names or scans (the privacy check blocks them). Scans and questions can go to an external model. Use only authorized or synthetic inputs. See [original setup and privacy notes](OPERATIONS.md).
 
 ## Architecture
 
